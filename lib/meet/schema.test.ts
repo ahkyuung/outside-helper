@@ -92,4 +92,27 @@ describe("roomInputSchema", () => {
 			roomInputSchema.safeParse({ ...validInput, slotMinutes: 15 }).success,
 		).toBe(false);
 	});
+
+	it("rejects a calendar-invalid date (Feb 30)", () => {
+		expect(
+			roomInputSchema.safeParse({ ...validInput, meetStart: "2026-02-30" })
+				.success,
+		).toBe(false);
+	});
+
+	it("rejects a slash-separated date", () => {
+		expect(
+			roomInputSchema.safeParse({ ...validInput, meetStart: "2026/08/01" })
+				.success,
+		).toBe(false);
+	});
+
+	it("rejects a full datetime string", () => {
+		expect(
+			roomInputSchema.safeParse({
+				...validInput,
+				meetStart: "2026-08-01T00:00:00Z",
+			}).success,
+		).toBe(false);
+	});
 });

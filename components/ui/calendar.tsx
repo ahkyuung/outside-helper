@@ -1,5 +1,10 @@
 "use client";
 
+// DO NOT run `npx shadcn add calendar --overwrite` on this file. The current
+// shadcn registry generates Tailwind v4 syntax (`--spacing()` calls, bare
+// `(--var)` arbitrary values) that this project's Tailwind v3 build cannot
+// parse — see the cell-sizing comment below for the v3-safe replacement.
+// Re-apply any upstream fix by hand instead of regenerating.
 import {
 	ChevronDownIcon,
 	ChevronLeftIcon,

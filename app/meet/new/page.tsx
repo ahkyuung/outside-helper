@@ -12,6 +12,10 @@ import { NewRoomForm } from "./NewRoomForm";
  * navigation pattern, so "취소" sits in the standard back-link slot.
  */
 const NewRoomPage = async () => {
+	// TODO (tomorrow): once Supabase Auth backs getSession() it will read
+	// cookies() internally, which makes this call dynamic per-request —
+	// wrap this in its own <Suspense> boundary then so the rest of the page
+	// shell can still prerender ahead of the auth check.
 	const session = await getSession();
 	if (!session) {
 		redirect("/auth/login");

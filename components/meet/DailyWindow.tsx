@@ -13,21 +13,27 @@ interface DailyWindowProps {
 }
 
 const HourSelectRow = ({
+	id,
 	label,
 	value,
 	options,
 	onChange,
 }: {
+	id: string;
 	label: string;
 	value: number;
 	options: number[];
 	onChange: (hour: number) => void;
 }) => (
 	<div className="flex min-h-12 items-center justify-between px-4 py-3">
-		<span className="text-[13px] font-semibold text-label-secondary">
+		<label
+			htmlFor={id}
+			className="text-[13px] font-semibold text-label-secondary"
+		>
 			{label}
-		</span>
+		</label>
 		<select
+			id={id}
 			value={value}
 			onChange={(event) => onChange(Number(event.target.value))}
 			className="rounded-lg bg-fill-tertiary px-3 py-1.5 text-[16px] text-label-primary"
@@ -54,12 +60,14 @@ export const DailyWindow = ({
 }: DailyWindowProps) => (
 	<div className="divide-y divide-separator rounded-card bg-white">
 		<HourSelectRow
+			id="daily-window-start-hour"
 			label="시작 시각"
 			value={startHour}
 			options={START_HOURS}
 			onChange={onStartHourChange}
 		/>
 		<HourSelectRow
+			id="daily-window-end-hour"
 			label="끝 시각"
 			value={endHour}
 			options={END_HOURS}

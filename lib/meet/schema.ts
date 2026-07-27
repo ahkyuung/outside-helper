@@ -3,11 +3,29 @@ import { z } from "zod";
 const MAX_MEET_SPAN_DAYS = 31;
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
+// Round-trips y/m/d through Date.UTC and compares the calendar fields that
+// come back out — Date.UTC normalizes overflow (e.g. month 13 → next year,
+// day 30 in a 28-day February → March), so a mismatch means the input wasn't
+// really a calendar date to begin with (e.g. "2026-02-30").
+const isRealCalendarDate = (year: number, month: number, day: number) => {
+	const roundTripped = new Date(Date.UTC(year, month - 1, day));
+	return (
+		roundTripped.getUTCFullYear() === year &&
+		roundTripped.getUTCMonth() === month - 1 &&
+		roundTripped.getUTCDate() === day
+	);
+};
+
 const dateOnly = z
 	.string()
-	.refine((value) => !Number.isNaN(Date.parse(value)), {
-		message: "유효한 날짜가 아닙니다.",
-	});
+	.regex(/^\d{4}-\d{2}-\d{2}$/, "유효한 날짜가 아닙니다.")
+	.refine(
+		(value) => {
+			const [year, month, day] = value.split("-").map(Number);
+			return isRealCalendarDate(year, month, day);
+		},
+		{ message: "유효한 날짜가 아닙니다." },
+	);
 
 /**
  * Validates a room-creation form — spec §5 field ranges, plan Task 2.1.
