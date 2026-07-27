@@ -1,3 +1,5 @@
+import "server-only";
+
 import type { Repo } from "./repo";
 
 const notWired = (method: string): never => {

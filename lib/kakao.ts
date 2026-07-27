@@ -1,3 +1,5 @@
+import "server-only";
+
 interface GeoPoint {
 	lat: number;
 	lng: number;

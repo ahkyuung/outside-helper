@@ -1,4 +1,5 @@
 import type { Config } from "tailwindcss";
+import { DISABLED_ICON_COLOR, MEET_COLOR } from "./lib/design-tokens";
 
 export default {
 	darkMode: ["class"],
@@ -65,10 +66,10 @@ export default {
 				"green-wash": "rgba(52,199,89,.14)",
 				orange: "#FF9500",
 				red: "#FF3B30",
-				gray: "#8E8E93",
+				gray: DISABLED_ICON_COLOR,
 				teal: "#30B0C7",
 				// meet category tokens — guides/design/meet-scheduler-guidelines.md §1
-				meet: "#5856D6",
+				meet: MEET_COLOR,
 				"meet-wash-1": "rgba(88,86,214,.14)",
 				"meet-wash-2": "rgba(88,86,214,.30)",
 				"meet-wash-3": "rgba(88,86,214,.52)",
