@@ -1,58 +1,57 @@
-import Link from "next/link";
-import { Suspense } from "react";
-import { AuthButton } from "@/components/auth-button";
-import { DeployButton } from "@/components/deploy-button";
-import { EnvVarWarning } from "@/components/env-var-warning";
-import { Hero } from "@/components/hero";
-import { ThemeSwitcher } from "@/components/theme-switcher";
-import { ConnectSupabaseSteps } from "@/components/tutorial/connect-supabase-steps";
-import { SignUpUserSteps } from "@/components/tutorial/sign-up-user-steps";
-import { hasEnvVars } from "@/lib/utils";
+import { Cigarette, Clock, Crosshair, MapPin, Search } from "lucide-react";
+import { GroupList, GroupRow } from "@/components/shell/GroupList";
 
-export default function Home() {
-	return (
-		<main className="min-h-screen flex flex-col items-center">
-			<div className="flex-1 w-full flex flex-col gap-20 items-center">
-				<nav className="w-full flex justify-center border-b border-b-foreground/10 h-16">
-					<div className="w-full max-w-5xl flex justify-between items-center p-3 px-5 text-sm">
-						<div className="flex gap-5 items-center font-semibold">
-							<Link href={"/"}>Next.js Supabase Starter</Link>
-							<div className="flex items-center gap-2">
-								<DeployButton />
-							</div>
-						</div>
-						{!hasEnvVars ? (
-							<EnvVarWarning />
-						) : (
-							<Suspense>
-								<AuthButton />
-							</Suspense>
-						)}
-					</div>
-				</nav>
-				<div className="flex-1 flex flex-col gap-20 max-w-5xl p-5">
-					<Hero />
-					<main className="flex-1 flex flex-col gap-6 px-4">
-						<h2 className="font-medium text-xl mb-4">Next steps</h2>
-						{hasEnvVars ? <SignUpUserSteps /> : <ConnectSupabaseSteps />}
-					</main>
-				</div>
+// meet-scheduler-guidelines.md §1 — category color, reserved for the 29×29 icon chip only.
+const MEET_COLOR = "#5856D6";
 
-				<footer className="w-full flex items-center justify-center border-t mx-auto text-center text-xs gap-8 py-16">
-					<p>
-						Powered by{" "}
-						<a
-							href="https://supabase.com/?utm_source=create-next-app&utm_medium=template&utm_term=nextjs"
-							target="_blank"
-							className="font-bold hover:underline"
-							rel="noreferrer"
-						>
-							Supabase
-						</a>
-					</p>
-					<ThemeSwitcher />
-				</footer>
+/**
+ * Home — design-guidelines.md §5.3, meet-scheduler-guidelines.md §2.
+ * Static/server-rendered for now: the location line and search field are
+ * display-only placeholders (no geolocation or search wired yet), so this
+ * stays a plain Server Component with no data fetching.
+ */
+const Home = () => (
+	<main className="min-h-screen px-5 pt-[58px] pb-10">
+		<div className="flex items-center justify-between">
+			<div className="flex items-center gap-1.5 text-[14px] text-label-secondary">
+				<MapPin size={14} strokeWidth={1.9} />
+				{/* Static placeholder — real geolocation isn't wired yet (out of scope for Cycle 1). */}
+				<span>성동구 성수동2가</span>
 			</div>
-		</main>
-	);
-}
+			<div
+				aria-hidden="true"
+				className="flex h-8 w-8 items-center justify-center rounded-full"
+				style={{ backgroundColor: "rgba(120,120,128,.14)" }}
+			>
+				<Crosshair size={17} strokeWidth={1.8} className="text-tint-blue" />
+			</div>
+		</div>
+
+		<h1 className="text-title-lg mt-1.5 text-label-primary">밖에서</h1>
+
+		{/* Display-only — no search behavior wired in this cycle. */}
+		<div className="mt-3.5 flex h-[38px] items-center gap-2 rounded-[10px] bg-fill-tertiary px-3">
+			<Search size={16} strokeWidth={2} className="text-label-secondary" />
+			<span className="text-[16px] text-label-secondary">
+				장소, 지하철역 검색
+			</span>
+		</div>
+
+		<section className="mt-6">
+			<h2 className="mb-2 ml-1 text-[13px] font-semibold text-label-secondary">
+				모든 기능
+			</h2>
+			<GroupList>
+				<GroupRow
+					icon={Clock}
+					iconColor={MEET_COLOR}
+					title="약속시간 잡기"
+					href="/meet/new"
+				/>
+				<GroupRow icon={Cigarette} title="흡연구역" disabled />
+			</GroupList>
+		</section>
+	</main>
+);
+
+export default Home;
