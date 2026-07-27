@@ -98,3 +98,15 @@ const MAX_AVAILABILITY_SLOTS = 1500;
 export const availabilityIsosSchema = z
 	.array(z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/))
 	.max(MAX_AVAILABILITY_SLOTS);
+
+// Generous upper bound for a Korean address string — no legitimate address
+// approaches this length; it exists only to cap a directly-callable RPC
+// endpoint's input. Not `.min(1)`: an empty/whitespace address is a
+// legitimate input that `geocode()` itself turns into a soft `{ ok: false }`
+// (lib/kakao.ts), not a thrown validation error.
+const MAX_ADDRESS_LENGTH = 200;
+
+/** Validates saveLocation's address at the Server Action boundary. */
+export const addressSchema = z.string().trim().max(MAX_ADDRESS_LENGTH, {
+	message: "주소가 너무 깁니다.",
+});

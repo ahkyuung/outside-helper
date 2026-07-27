@@ -1,9 +1,14 @@
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { AddressField } from "@/components/meet/AddressField";
 import { AggregateSummary } from "@/components/meet/AggregateSummary";
 import { AvailabilityGrid } from "@/components/meet/AvailabilityGrid";
 import { DeleteRoomButton } from "@/components/meet/DeleteRoomButton";
 import { InviteLink } from "@/components/meet/InviteLink";
+import {
+	MidStationBanner,
+	MidStationBannerSkeleton,
+} from "@/components/meet/MidStationBanner";
 import { NicknameSheet } from "@/components/meet/NicknameSheet";
 import { BlurNav } from "@/components/shell/BlurNav";
 import { getSession } from "@/lib/auth";
@@ -131,6 +136,18 @@ const JoinedRoomContent = async ({
 					countBySlot={aggregateResult.countBySlot}
 					participantCount={aggregateResult.participantCount}
 				/>
+			</section>
+
+			<section className="flex flex-col gap-3">
+				<p className="ml-1 text-[13px] font-semibold text-label-secondary">
+					위치
+				</p>
+				<AddressField token={token} />
+				{/* Own Suspense boundary — getMidStation is an independent read from
+				    the grids above and shouldn't hold up their render while it resolves. */}
+				<Suspense fallback={<MidStationBannerSkeleton />}>
+					<MidStationBanner token={token} />
+				</Suspense>
 			</section>
 		</>
 	);

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+	addressSchema,
 	availabilityIsosSchema,
 	nicknameSchema,
 	roomInputSchema,
@@ -167,5 +168,25 @@ describe("availabilityIsosSchema", () => {
 			(_, i) => `2026-08-01T${String(i % 24).padStart(2, "0")}:00:00`,
 		);
 		expect(availabilityIsosSchema.safeParse(tooMany).success).toBe(false);
+	});
+});
+
+describe("addressSchema", () => {
+	it("accepts a plain address", () => {
+		expect(addressSchema.safeParse("서울시 성동구 성수동").success).toBe(true);
+	});
+
+	it("trims surrounding whitespace", () => {
+		const result = addressSchema.safeParse("  서울시 성동구  ");
+		expect(result.success && result.data).toBe("서울시 성동구");
+	});
+
+	it("accepts an empty/whitespace-only address (geocode() turns it into a soft failure, not a validation error)", () => {
+		expect(addressSchema.safeParse("").success).toBe(true);
+		expect(addressSchema.safeParse("   ").success).toBe(true);
+	});
+
+	it("rejects an address longer than 200 chars", () => {
+		expect(addressSchema.safeParse("가".repeat(201)).success).toBe(false);
 	});
 });

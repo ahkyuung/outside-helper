@@ -7,6 +7,7 @@ import { aggregate } from "@/lib/meet/aggregate";
 import { centroid } from "@/lib/meet/geo";
 import { getRepo } from "@/lib/meet/repo";
 import {
+	addressSchema,
 	availabilityIsosSchema,
 	nicknameSchema,
 	roomInputSchema,
@@ -272,12 +273,21 @@ export const saveLocation = async (
 		throw new Error("NOT_JOINED");
 	}
 
-	const point = await geocode(address);
+	// A Server Action is a directly callable RPC endpoint regardless of what
+	// AddressField's own input enforces client-side, so re-validate here.
+	const validatedAddress = addressSchema.parse(address);
+
+	const point = await geocode(validatedAddress);
 	if (!point) {
 		return { ok: false };
 	}
 
-	await repo.setLocation(participant.id, address, point.lat, point.lng);
+	await repo.setLocation(
+		participant.id,
+		validatedAddress,
+		point.lat,
+		point.lng,
+	);
 	return { ok: true };
 };
 
@@ -310,6 +320,9 @@ export const getMidStation = async (
 		return null;
 	}
 
+	// centroid() only returns null for zero points; locatedPoints.length >= 2
+	// here, so this is unreachable in practice — kept only because centroid's
+	// general signature still requires the caller to narrow it.
 	const center = centroid(locatedPoints);
 	if (!center) {
 		return null;
