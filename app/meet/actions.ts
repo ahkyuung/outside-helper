@@ -248,7 +248,7 @@ export const getAggregate = async (
 		repo.listAvailability(room.id),
 	]);
 
-	const { countBySlot, peak } = aggregate(availabilities, participants.length);
+	const { countBySlot, peak } = aggregate(availabilities);
 	return { countBySlot, peak, participantCount: participants.length };
 };
 

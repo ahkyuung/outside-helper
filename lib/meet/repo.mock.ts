@@ -48,11 +48,6 @@ export const mockRepo: Repo = {
 		return room ? clone(room) : null;
 	},
 
-	getRoomById: async (id) => {
-		const room = roomsById.get(id);
-		return room ? clone(room) : null;
-	},
-
 	deleteRoom: async (id, ownerId) => {
 		const room = roomsById.get(id);
 		if (!room || room.ownerId !== ownerId) {

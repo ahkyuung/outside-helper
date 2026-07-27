@@ -78,11 +78,16 @@ const RoomContent = async ({ params }: RoomPageProps) => {
 			<div className="flex flex-col gap-6 px-5 pt-6">
 				<InviteLink url={inviteUrl} />
 				{participant ? (
-					<JoinedRoomContent
-						token={token}
-						room={room}
-						initialAddress={participant.address}
-					/>
+					// Own Suspense boundary — JoinedRoomContent's getMyAvailability/
+					// getAggregate reads shouldn't hold up BlurNav + InviteLink above,
+					// which are otherwise ready to paint immediately on reload.
+					<Suspense fallback={<JoinedRoomContentSkeleton />}>
+						<JoinedRoomContent
+							token={token}
+							room={room}
+							initialAddress={participant.address}
+						/>
+					</Suspense>
 				) : (
 					<NicknameSheet token={token} roomName={room.name} />
 				)}
@@ -158,6 +163,15 @@ const JoinedRoomContent = async ({
 		</>
 	);
 };
+
+/** Local fallback for JoinedRoomContent's own Suspense boundary — just the grids/address area, not the full page (BlurNav + InviteLink already rendered by the time this shows). */
+const JoinedRoomContentSkeleton = () => (
+	<div className="flex animate-pulse flex-col gap-6" aria-hidden="true">
+		<div className="h-40 rounded-card bg-fill-tertiary" />
+		<div className="h-40 rounded-card bg-fill-tertiary" />
+		<div className="h-16 rounded-card bg-fill-tertiary" />
+	</div>
+);
 
 const RoomPageSkeleton = () => (
 	<main className="min-h-screen pb-10">

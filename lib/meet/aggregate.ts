@@ -5,8 +5,6 @@ type OverlapLevel = 0 | 1 | 2 | 3 | 4;
 export interface AggregateResult {
 	countBySlot: Record<string, number>;
 	peak: { iso: string; count: number } | null;
-	/** 0 none, 1–3 quantized partial overlap, 4 = every participant (peak). */
-	level: (iso: string) => OverlapLevel;
 }
 
 /**
@@ -34,10 +32,7 @@ export const quantizeLevel = (
 };
 
 /** Counts how many participants marked each slot available, and finds the peak (most-overlapping) slot. */
-export const aggregate = (
-	availabilities: Availability[],
-	participantCount: number,
-): AggregateResult => {
+export const aggregate = (availabilities: Availability[]): AggregateResult => {
 	const countBySlot: Record<string, number> = {};
 
 	for (const { slotStart } of availabilities) {
@@ -51,8 +46,5 @@ export const aggregate = (
 		}
 	}
 
-	const level = (iso: string): OverlapLevel =>
-		quantizeLevel(countBySlot[iso] ?? 0, participantCount);
-
-	return { countBySlot, peak, level };
+	return { countBySlot, peak };
 };

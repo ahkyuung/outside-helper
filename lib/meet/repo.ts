@@ -5,7 +5,6 @@ import type { Availability, Participant, Room, RoomInput } from "./types";
 export interface Repo {
 	createRoom: (input: RoomInput & { ownerId: string }) => Promise<Room>;
 	getRoomByToken: (token: string) => Promise<Room | null>;
-	getRoomById: (id: string) => Promise<Room | null>;
 	deleteRoom: (id: string, ownerId: string) => Promise<void>;
 	addParticipant: (
 		roomId: string,
@@ -29,10 +28,15 @@ export interface Repo {
 }
 
 /**
- * Selects the data-access implementation: mock (in-memory) unless a real
- * Supabase project URL is configured.
- * TODO: once Supabase is connected (user, tomorrow), also gate this on the
- * service_role key being present, not just the public project URL.
+ * Selects the data-access implementation: mock (in-memory) unless the real
+ * repo's actual dependency — the service_role key — is configured.
+ * TODO: NEXT_PUBLIC_SUPABASE_URL is intentionally NOT the gate here — it's
+ * the same var the auth template sets to wire Supabase Auth, so keying off
+ * it would flip every repo call over to the unwired supabaseRepo the moment
+ * auth is configured, before repo.supabase.ts is implemented (user,
+ * tomorrow). SUPABASE_SERVICE_ROLE_KEY is server-only and is what
+ * repo.supabase.ts actually needs, so it's the right signal for "the real
+ * repo is ready."
  */
 export const getRepo = (): Repo =>
-	process.env.NEXT_PUBLIC_SUPABASE_URL ? supabaseRepo : mockRepo;
+	process.env.SUPABASE_SERVICE_ROLE_KEY ? supabaseRepo : mockRepo;
