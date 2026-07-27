@@ -12,6 +12,7 @@ const SAVED_LABEL_DURATION_MS = 1600;
 
 interface AddressFieldProps {
 	token: string;
+	initialAddress?: string;
 }
 
 /**
@@ -23,10 +24,15 @@ interface AddressFieldProps {
  * that the save actually landed, not just that the click happened.
  * Geocoding failure isn't red (design §3.5, §8: color isn't the sole state
  * channel) — just a secondary-tone Footnote under the field.
+ *
+ * `initialAddress` seeds the field from the participant's already-saved
+ * address (`currentParticipant(token).address`) so a reload doesn't blank
+ * out what they already set — same idea as AvailabilityGrid's
+ * `initialSelectedIsos`.
  */
-export const AddressField = ({ token }: AddressFieldProps) => {
+export const AddressField = ({ token, initialAddress }: AddressFieldProps) => {
 	const router = useRouter();
-	const [address, setAddress] = useState("");
+	const [address, setAddress] = useState(initialAddress ?? "");
 	const [isPending, startTransition] = useTransition();
 	const [error, setError] = useState<string | null>(null);
 	const [saved, setSaved] = useState(false);
@@ -51,7 +57,11 @@ export const AddressField = ({ token }: AddressFieldProps) => {
 		<div className="rounded-card bg-white p-4">
 			<div className="flex h-[38px] items-center gap-2 rounded-[10px] bg-fill-tertiary px-3">
 				<Search size={16} strokeWidth={2} className="text-label-secondary" />
+				<label htmlFor="address-input" className="sr-only">
+					주소
+				</label>
 				<input
+					id="address-input"
 					value={address}
 					onChange={(event) => setAddress(event.target.value)}
 					placeholder="동, 도로명으로 검색"

@@ -78,7 +78,11 @@ const RoomContent = async ({ params }: RoomPageProps) => {
 			<div className="flex flex-col gap-6 px-5 pt-6">
 				<InviteLink url={inviteUrl} />
 				{participant ? (
-					<JoinedRoomContent token={token} room={room} />
+					<JoinedRoomContent
+						token={token}
+						room={room}
+						initialAddress={participant.address}
+					/>
 				) : (
 					<NicknameSheet token={token} roomName={room.name} />
 				)}
@@ -90,9 +94,11 @@ const RoomContent = async ({ params }: RoomPageProps) => {
 const JoinedRoomContent = async ({
 	token,
 	room,
+	initialAddress,
 }: {
 	token: string;
 	room: Room;
+	initialAddress?: string;
 }) => {
 	const columns = slotColumns(
 		generateSlots(
@@ -142,7 +148,7 @@ const JoinedRoomContent = async ({
 				<p className="ml-1 text-[13px] font-semibold text-label-secondary">
 					위치
 				</p>
-				<AddressField token={token} />
+				<AddressField token={token} initialAddress={initialAddress} />
 				{/* Own Suspense boundary — getMidStation is an independent read from
 				    the grids above and shouldn't hold up their render while it resolves. */}
 				<Suspense fallback={<MidStationBannerSkeleton />}>

@@ -1,5 +1,6 @@
 import { MapPin } from "lucide-react";
 import { getMidStation } from "@/app/meet/actions";
+import { MidStationRetryButton } from "@/components/meet/MidStationRetryButton";
 import { IconChip } from "@/components/shell/IconChip";
 import { MEET_COLOR } from "@/lib/design-tokens";
 
@@ -12,10 +13,11 @@ interface MidStationBannerProps {
  * (not a client fetch) so the page can wrap just this in its own
  * `<Suspense>` — its `getMidStation` read is independent of the availability
  * grids above it and shouldn't block them from rendering while it resolves.
- * `getMidStation` returning null covers both "fewer than 2 participants
- * have a location yet" and the (mock-unreachable) real-Kakao case where a
- * centroid resolves but no nearby station is found — see the doc comment
- * on that action for why the two aren't distinguished here.
+ * Renders `getMidStation`'s three states distinctly: `ok` (the result),
+ * `need_more` (design's empty-state copy), and `error` (design's "위치를 다시
+ * 확인해 주세요." + tinted 다시 시도 — see `MidStationResult`'s doc comment in
+ * app/meet/actions.ts for why `error` is unreachable under the mock kakao
+ * seam today but matters once the real Kakao key is wired).
  */
 export const MidStationBanner = async ({ token }: MidStationBannerProps) => {
 	const result = await getMidStation(token);
@@ -23,7 +25,7 @@ export const MidStationBanner = async ({ token }: MidStationBannerProps) => {
 	return (
 		<div className="flex items-center gap-3 rounded-card bg-white p-4">
 			<IconChip icon={MapPin} color={MEET_COLOR} />
-			{result ? (
+			{result.status === "ok" ? (
 				<div className="flex flex-col gap-1">
 					<p className="text-[16.5px] font-semibold text-label-primary">
 						중간 거리 지하철역은{" "}
@@ -34,10 +36,17 @@ export const MidStationBanner = async ({ token }: MidStationBannerProps) => {
 						참여자 {result.participantsWithLocation}명의 주소 중간 지점 기준
 					</p>
 				</div>
-			) : (
+			) : result.status === "need_more" ? (
 				<p className="text-[13.5px] text-label-secondary">
 					두 명 이상이 위치를 입력하면 중간 지하철역을 계산합니다.
 				</p>
+			) : (
+				<div className="flex flex-col items-start gap-2">
+					<p className="text-[13.5px] text-label-secondary">
+						위치를 다시 확인해 주세요.
+					</p>
+					<MidStationRetryButton />
+				</div>
 			)}
 		</div>
 	);

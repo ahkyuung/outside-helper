@@ -292,21 +292,34 @@ export const saveLocation = async (
 };
 
 /**
+ * `getMidStation`'s result — a discriminated union rather than a bare
+ * nullable so MidStationBanner can tell apart two states that used to
+ * collapse into the same `null`: "not enough participants have a location
+ * yet" (`need_more`, an expected, informational empty state — design §3.4's
+ * "두 명 이상이…") vs. a genuine lookup failure (`error`, design §3.4's "위치를
+ * 다시 확인해 주세요." + 다시 시도). `error` is unreachable under the mock kakao
+ * seam today (mockNearestStation always finds a station, and centroid() only
+ * returns null for zero points, which `need_more` already guards against) —
+ * it's the exact seam the real Kakao REST call hits tomorrow when a lookup
+ * genuinely comes back empty, so the type is here in advance of that.
+ */
+export type MidStationResult =
+	| { status: "ok"; station: string; participantsWithLocation: number }
+	| { status: "need_more"; participantsWithLocation: number }
+	| { status: "error" };
+
+/**
  * Nearest subway station to the centroid of every participant's saved
  * location — meet-scheduler-guidelines.md §3.4. Needs at least 2 located
- * participants for a midpoint to be meaningful; returns null below that
- * (MidStationBanner's empty state) as well as for the (mock-unreachable,
- * real-Kakao-only) case where a centroid resolves but no station is found
- * nearby — the two aren't distinguished in this return type, matching the
- * plan's interface.
+ * participants for a midpoint to be meaningful.
  */
 export const getMidStation = async (
 	token: string,
-): Promise<{ station: string; participantsWithLocation: number } | null> => {
+): Promise<MidStationResult> => {
 	const repo = getRepo();
 	const room = await repo.getRoomByToken(token);
 	if (!room) {
-		return null;
+		return { status: "error" };
 	}
 
 	const participants = await repo.listParticipants(room.id);
@@ -317,7 +330,10 @@ export const getMidStation = async (
 	);
 
 	if (locatedPoints.length < 2) {
-		return null;
+		return {
+			status: "need_more",
+			participantsWithLocation: locatedPoints.length,
+		};
 	}
 
 	// centroid() only returns null for zero points; locatedPoints.length >= 2
@@ -325,15 +341,16 @@ export const getMidStation = async (
 	// general signature still requires the caller to narrow it.
 	const center = centroid(locatedPoints);
 	if (!center) {
-		return null;
+		return { status: "error" };
 	}
 
 	const station = await nearestStation(center.lat, center.lng);
 	if (!station) {
-		return null;
+		return { status: "error" };
 	}
 
 	return {
+		status: "ok",
 		station: station.name,
 		participantsWithLocation: locatedPoints.length,
 	};

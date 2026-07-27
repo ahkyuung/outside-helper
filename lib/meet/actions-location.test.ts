@@ -50,7 +50,7 @@ beforeEach(() => {
 });
 
 describe("saveLocation + getMidStation", () => {
-	it("returns null when fewer than 2 participants have a saved location", async () => {
+	it("returns need_more when fewer than 2 participants have a saved location", async () => {
 		useJar("solo-browser");
 		const { token } = await createRoom(baseRoomInput);
 		await joinRoom(token, "혼자");
@@ -58,10 +58,13 @@ describe("saveLocation + getMidStation", () => {
 		const result = await saveLocation(token, "서울시 성동구 성수동");
 		expect(result.ok).toBe(true);
 
-		expect(await getMidStation(token)).toBeNull();
+		expect(await getMidStation(token)).toEqual({
+			status: "need_more",
+			participantsWithLocation: 1,
+		});
 	});
 
-	it("returns a station name + count once 2 participants have a saved location", async () => {
+	it("returns ok + a station name + count once 2 participants have a saved location", async () => {
 		useJar("participant-a-browser");
 		const { token } = await createRoom(baseRoomInput);
 		await joinRoom(token, "참여자A");
@@ -72,10 +75,13 @@ describe("saveLocation + getMidStation", () => {
 		await saveLocation(token, "서울시 강남구 역삼동");
 
 		const result = await getMidStation(token);
-		expect(result).not.toBeNull();
-		expect(typeof result?.station).toBe("string");
-		expect(result?.station.length).toBeGreaterThan(0);
-		expect(result?.participantsWithLocation).toBe(2);
+		expect(result.status).toBe("ok");
+		if (result.status !== "ok") {
+			throw new Error("expected status 'ok'");
+		}
+		expect(typeof result.station).toBe("string");
+		expect(result.station.length).toBeGreaterThan(0);
+		expect(result.participantsWithLocation).toBe(2);
 	});
 
 	it("returns { ok: false } when the address can't be geocoded", async () => {
@@ -95,5 +101,9 @@ describe("saveLocation + getMidStation", () => {
 
 		useJar("bystander-browser");
 		await expect(saveLocation(token, "서울시 종로구")).rejects.toThrow();
+	});
+
+	it("returns error for a token with no matching room", async () => {
+		expect(await getMidStation("no-such-token")).toEqual({ status: "error" });
 	});
 });
