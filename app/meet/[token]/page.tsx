@@ -1,8 +1,20 @@
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { AggregateSummary } from "@/components/meet/AggregateSummary";
+import { AvailabilityGrid } from "@/components/meet/AvailabilityGrid";
+import { DeleteRoomButton } from "@/components/meet/DeleteRoomButton";
 import { InviteLink } from "@/components/meet/InviteLink";
+import { NicknameSheet } from "@/components/meet/NicknameSheet";
 import { BlurNav } from "@/components/shell/BlurNav";
-import { getRoomByToken } from "../actions";
+import { getSession } from "@/lib/auth";
+import { generateSlots, slotColumns } from "@/lib/meet/slots";
+import type { Room } from "@/lib/meet/types";
+import {
+	currentParticipant,
+	getAggregate,
+	getMyAvailability,
+	getRoomByToken,
+} from "../actions";
 
 // Same VERCEL_URL/localhost fallback as app/layout.tsx's metadataBase — an
 // invite link has to be an absolute URL so it's shareable outside the app.
@@ -15,15 +27,18 @@ interface RoomPageProps {
 }
 
 /**
- * 방 화면 (`/meet/[token]`) — MINIMAL for Cycle 2: just the room name and
- * invite link, enough for `/meet/new` to redirect somewhere real. The full
- * flow (nickname sheet, availability grid, aggregate, location banner) is
- * Cycle 3 — meet-scheduler-guidelines.md §4.2.
+ * 방 화면 (`/meet/[token]`) — meet-scheduler-guidelines.md §4.2. The invite
+ * link always shows right below the nav, per §4.1's flow ("방 생성 →
+ * /meet/[token]로 이동, InviteLink 상단 노출") — the room's creator lands
+ * here with no participant cookie either (createRoom no longer auto-joins
+ * the owner), so gating InviteLink on having joined would hide it from the
+ * very moment it matters most. Below that: the nickname sheet until a
+ * participant cookie exists, then 내 가능 시간 + 모두의 시간.
  *
- * `params` and `getRoomByToken` (the in-memory mock repo, which gains rooms
- * at runtime and can never be prerendered/cached) are read inside RoomContent
- * rather than here, so that async work sits behind a Suspense boundary —
- * Cache Components requires uncached reads to be inside one.
+ * `params`/`getRoomByToken` (the in-memory mock repo, uncacheable) are read
+ * inside RoomContent rather than here so the async work sits behind a
+ * Suspense boundary — Cache Components requires uncached reads to be inside
+ * one.
  */
 const RoomPage = ({ params }: RoomPageProps) => (
 	<Suspense fallback={<RoomPageSkeleton />}>
@@ -38,18 +53,86 @@ const RoomContent = async ({ params }: RoomPageProps) => {
 		notFound();
 	}
 
+	const [session, participant] = await Promise.all([
+		getSession(),
+		currentParticipant(token),
+	]);
+	// TODO: lib/auth.ts's mock getSession() returns the same fixed user for
+	// every visitor, so this is always true in dev/E2E — correct once
+	// Supabase Auth distinguishes the room's real creator (user, tomorrow).
+	const isOwner = session?.userId === room.ownerId;
 	const inviteUrl = `${SITE_URL}/meet/${room.inviteToken}`;
 
 	return (
 		<main className="min-h-screen pb-10">
-			<BlurNav title={room.name} back={{ href: "/", label: "홈" }} />
-			<div className="flex flex-col gap-3 px-5 pt-6">
+			<BlurNav
+				title={room.name}
+				back={{ href: "/", label: "홈" }}
+				action={isOwner ? <DeleteRoomButton token={token} /> : undefined}
+			/>
+			<div className="flex flex-col gap-6 px-5 pt-6">
 				<InviteLink url={inviteUrl} />
-				<p className="text-center text-[13.5px] text-label-secondary">
-					링크를 복사해 공유하세요.
-				</p>
+				{participant ? (
+					<JoinedRoomContent token={token} room={room} />
+				) : (
+					<NicknameSheet token={token} roomName={room.name} />
+				)}
 			</div>
 		</main>
+	);
+};
+
+const JoinedRoomContent = async ({
+	token,
+	room,
+}: {
+	token: string;
+	room: Room;
+}) => {
+	const columns = slotColumns(
+		generateSlots(
+			room.meetStart,
+			room.meetEnd,
+			room.dailyStartHour,
+			room.dailyEndHour,
+			room.slotMinutes,
+		),
+	);
+
+	const [myIsos, aggregateResult] = await Promise.all([
+		getMyAvailability(token),
+		getAggregate(token),
+	]);
+
+	return (
+		<>
+			<section>
+				<p className="mb-2 ml-1 text-[13px] font-semibold text-label-secondary">
+					내 가능 시간
+				</p>
+				<AvailabilityGrid
+					mode="mine"
+					token={token}
+					columns={columns}
+					initialSelectedIsos={myIsos}
+				/>
+			</section>
+
+			<section>
+				<div className="mb-2 flex flex-col gap-2">
+					<p className="ml-1 text-[13px] font-semibold text-label-secondary">
+						모두의 시간
+					</p>
+					<AggregateSummary peak={aggregateResult.peak} />
+				</div>
+				<AvailabilityGrid
+					mode="aggregate"
+					columns={columns}
+					countBySlot={aggregateResult.countBySlot}
+					participantCount={aggregateResult.participantCount}
+				/>
+			</section>
+		</>
 	);
 };
 
@@ -61,6 +144,7 @@ const RoomPageSkeleton = () => (
 			aria-hidden="true"
 		>
 			<div className="h-[68px] rounded-card bg-fill-tertiary" />
+			<div className="h-40 rounded-card bg-fill-tertiary" />
 		</div>
 	</main>
 );

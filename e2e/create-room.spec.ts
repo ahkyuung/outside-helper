@@ -16,7 +16,10 @@ test("creating a room lands on its invite link", async ({ page }) => {
 
 	await page.getByRole("button", { name: "만들고 링크 받기" }).click();
 
-	await expect(page).toHaveURL(/\/meet\/[^/]+$/);
+	// Excludes literal "/meet/new" — that URL itself would otherwise satisfy
+	// `[^/]+$` before the post-submit redirect actually happens, which races
+	// this assertion into a false-positive match on the form page.
+	await expect(page).toHaveURL(/\/meet\/(?!new$)[^/]+$/);
 	const inviteCard = page.getByText(/^http:\/\/localhost:3000\/meet\//);
 	await expect(inviteCard).toBeVisible();
 	await expect(page.getByRole("button", { name: "복사" })).toBeVisible();
