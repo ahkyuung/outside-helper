@@ -2,6 +2,7 @@ import type { LucideIcon } from "lucide-react";
 import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { DISABLED_ICON_COLOR } from "@/lib/design-tokens";
 import { cn } from "@/lib/utils";
 import { IconChip } from "./IconChip";
 
@@ -26,8 +27,6 @@ interface GroupRowProps {
 	disabled?: boolean;
 	onClick?: () => void;
 }
-
-const DISABLED_ICON_COLOR = "#8E8E93";
 
 /**
  * One row in a GroupList. Separator sits inset 55px when an icon is present,

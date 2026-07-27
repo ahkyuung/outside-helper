@@ -1,9 +1,7 @@
 import { Cigarette } from "lucide-react";
 import { BlurNav } from "@/components/shell/BlurNav";
 import { IconChip } from "@/components/shell/IconChip";
-
-// design-guidelines.md §1 `gray` — 준비 중 기능 아이콘.
-const DISABLED_ICON_COLOR = "#8E8E93";
+import { DISABLED_ICON_COLOR } from "@/lib/design-tokens";
 
 /**
  * 흡연구역 (`/smoking`) — coming-soon placeholder.

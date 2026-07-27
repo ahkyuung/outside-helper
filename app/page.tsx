@@ -1,8 +1,6 @@
 import { Cigarette, Clock, Crosshair, MapPin, Search } from "lucide-react";
 import { GroupList, GroupRow } from "@/components/shell/GroupList";
-
-// meet-scheduler-guidelines.md §1 — category color, reserved for the 29×29 icon chip only.
-const MEET_COLOR = "#5856D6";
+import { MEET_COLOR } from "@/lib/design-tokens";
 
 /**
  * Home — design-guidelines.md §5.3, meet-scheduler-guidelines.md §2.
