@@ -2,7 +2,9 @@
 
 import { cookies } from "next/headers";
 import { getSession } from "@/lib/auth";
+import { geocode, nearestStation } from "@/lib/kakao";
 import { aggregate } from "@/lib/meet/aggregate";
+import { centroid } from "@/lib/meet/geo";
 import { getRepo } from "@/lib/meet/repo";
 import {
 	availabilityIsosSchema,
@@ -247,6 +249,81 @@ export const getAggregate = async (
 
 	const { countBySlot, peak } = aggregate(availabilities, participants.length);
 	return { countBySlot, peak, participantCount: participants.length };
+};
+
+/**
+ * Saves the calling participant's address — meet-scheduler-guidelines.md
+ * §3.5. Geocoding failure is a soft failure (`{ ok: false }`), not a thrown
+ * error: an unresolvable address is an expected, recoverable input mistake
+ * that AddressField shows inline as a Footnote, not an error boundary.
+ */
+export const saveLocation = async (
+	token: string,
+	address: string,
+): Promise<{ ok: boolean }> => {
+	const repo = getRepo();
+	const room = await repo.getRoomByToken(token);
+	if (!room) {
+		throw new Error("ROOM_NOT_FOUND");
+	}
+
+	const participant = await resolveParticipantFromCookie(token);
+	if (!participant) {
+		throw new Error("NOT_JOINED");
+	}
+
+	const point = await geocode(address);
+	if (!point) {
+		return { ok: false };
+	}
+
+	await repo.setLocation(participant.id, address, point.lat, point.lng);
+	return { ok: true };
+};
+
+/**
+ * Nearest subway station to the centroid of every participant's saved
+ * location — meet-scheduler-guidelines.md §3.4. Needs at least 2 located
+ * participants for a midpoint to be meaningful; returns null below that
+ * (MidStationBanner's empty state) as well as for the (mock-unreachable,
+ * real-Kakao-only) case where a centroid resolves but no station is found
+ * nearby — the two aren't distinguished in this return type, matching the
+ * plan's interface.
+ */
+export const getMidStation = async (
+	token: string,
+): Promise<{ station: string; participantsWithLocation: number } | null> => {
+	const repo = getRepo();
+	const room = await repo.getRoomByToken(token);
+	if (!room) {
+		return null;
+	}
+
+	const participants = await repo.listParticipants(room.id);
+	const locatedPoints = participants.flatMap((p) =>
+		p.lat !== undefined && p.lng !== undefined
+			? [{ lat: p.lat, lng: p.lng }]
+			: [],
+	);
+
+	if (locatedPoints.length < 2) {
+		return null;
+	}
+
+	const center = centroid(locatedPoints);
+	if (!center) {
+		return null;
+	}
+
+	const station = await nearestStation(center.lat, center.lng);
+	if (!station) {
+		return null;
+	}
+
+	return {
+		station: station.name,
+		participantsWithLocation: locatedPoints.length,
+	};
 };
 
 /** Owner-only room deletion — meet-scheduler-guidelines.md §4.2 "관리(삭제)". */
