@@ -9,7 +9,15 @@ export interface AggregateResult {
 	level: (iso: string) => OverlapLevel;
 }
 
-const quantizeLevel = (
+/**
+ * Quantizes a raw overlap count into the 0–4 display bucket (meet-scheduler-
+ * guidelines.md §1). Exported so callers holding only the plain-JSON shape
+ * of an aggregate (e.g. the `getAggregate` server action's
+ * `{ countBySlot, participantCount }`, which can't carry `AggregateResult`'s
+ * `level` closure across the client/server boundary) can still bucket a
+ * count without re-deriving this formula.
+ */
+export const quantizeLevel = (
 	count: number,
 	participantCount: number,
 ): OverlapLevel => {

@@ -1,3 +1,4 @@
+import path from "node:path";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
@@ -6,7 +7,11 @@ export default defineConfig({
 	// `import "server-only"` guards (added to lib/auth.ts, lib/kakao.ts,
 	// lib/meet/repo.supabase.ts) resolve to the package's default export,
 	// which throws unconditionally instead of Next's server-bundle no-op.
+	// The "@/*" alias mirrors tsconfig.json's `paths` — needed now that
+	// Cycle 3's actions test imports app/meet/actions.ts, which itself
+	// imports lib/ modules via "@/...".
 	resolve: {
+		alias: { "@": path.resolve(__dirname, ".") },
 		conditions: ["react-server"],
 	},
 	ssr: {
