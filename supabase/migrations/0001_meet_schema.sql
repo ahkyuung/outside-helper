@@ -32,6 +32,7 @@ create table if not exists public.rooms (
 );
 
 create index if not exists rooms_invite_token_idx on public.rooms (invite_token);
+create index if not exists rooms_owner_id_idx on public.rooms (owner_id);
 
 alter table public.rooms enable row level security;
 
@@ -87,8 +88,14 @@ create table if not exists public.availabilities (
 	room_id uuid not null references public.rooms (id) on delete cascade,
 	-- Local wall-clock slot key (matches lib/meet/slots.ts Slot.iso, e.g.
 	-- "2026-08-01T09:00:00"), stored as timestamptz per spec §5.
-	-- TODO (user, tomorrow): confirm timezone handling before real writes —
-	-- the app currently treats this as an offset-less local wall-clock value.
+	-- TODO (user, tomorrow): confirm timezone handling before real writes.
+	-- lib/meet/slots.ts emits an offset-less local wall-clock string, but
+	-- timestamptz interprets that as the session timezone (UTC by default in
+	-- Postgres), which will silently shift stored values. Before wiring
+	-- repo.supabase.ts, either (a) pin the DB session timezone to match the
+	-- app's assumed local zone, or (b) change this column to `timestamp`
+	-- (no tz) since the value is a wall-clock key, not a true instant —
+	-- would deviate from spec §5's literal `timestamptz`, so confirm first.
 	slot_start timestamptz not null,
 	unique (participant_id, slot_start)
 );
