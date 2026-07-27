@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { deleteRoom } from "@/app/meet/actions";
 
 interface DeleteRoomButtonProps {
@@ -41,6 +41,22 @@ export const DeleteRoomButton = ({ token }: DeleteRoomButtonProps) => {
 		});
 	};
 
+	// Escape-to-close — the overlay has no other way to dismiss via keyboard
+	// besides tabbing to "취소". Disabled while a delete is in flight, same as
+	// the "취소" button, so it can't be dismissed mid-request.
+	useEffect(() => {
+		if (!open) {
+			return;
+		}
+		const handleKeyDown = (event: KeyboardEvent) => {
+			if (event.key === "Escape" && !isPending) {
+				setOpen(false);
+			}
+		};
+		window.addEventListener("keydown", handleKeyDown);
+		return () => window.removeEventListener("keydown", handleKeyDown);
+	}, [open, isPending]);
+
 	return (
 		<>
 			<button
@@ -52,9 +68,17 @@ export const DeleteRoomButton = ({ token }: DeleteRoomButtonProps) => {
 			</button>
 			{open ? (
 				<div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-8">
-					<div className="w-full max-w-[272px] overflow-hidden rounded-[14px] bg-[rgba(249,249,249,.96)] text-center backdrop-blur-xl">
+					<div
+						role="dialog"
+						aria-modal="true"
+						aria-labelledby="delete-room-title"
+						className="w-full max-w-[272px] overflow-hidden rounded-[14px] bg-[rgba(249,249,249,.96)] text-center backdrop-blur-xl"
+					>
 						<div className="px-4 py-4">
-							<p className="text-[17px] font-semibold text-label-primary">
+							<p
+								id="delete-room-title"
+								className="text-[17px] font-semibold text-label-primary"
+							>
 								모임을 삭제할까요
 							</p>
 							<p className="mt-1 text-[13px] text-label-secondary">

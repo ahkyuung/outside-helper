@@ -50,7 +50,11 @@ export const NicknameSheet = ({ token, roomName }: NicknameSheetProps) => {
 			<p className="mt-2 text-center text-[13px] text-label-secondary">
 				닉네임으로 참여합니다. 로그인이 필요하지 않습니다.
 			</p>
+			<label htmlFor="nickname-input" className="sr-only">
+				닉네임
+			</label>
 			<input
+				id="nickname-input"
 				value={nickname}
 				onChange={(event) => setNickname(event.target.value)}
 				placeholder="닉네임"

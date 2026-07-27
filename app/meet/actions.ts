@@ -17,8 +17,11 @@ import type { Participant, Room, RoomInput } from "@/lib/meet/types";
 // carrying `<participantId>.<secret>` so a stolen room id alone can't act as
 // another participant. Neither id is ever a UUID containing ".", so the
 // split below is unambiguous. Scoped to /meet — no reason to send it on
-// every request.
+// every request. Persisted 30 days (rather than a session cookie) so an
+// anonymous participant can close the tab and come back to the same
+// availability; `secure` only in production so local http dev still works.
 const participantCookieName = (roomId: string) => `room_${roomId}`;
+const PARTICIPANT_COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24 * 30;
 
 const encodeParticipantCookie = (participantId: string, secret: string) =>
 	`${participantId}.${secret}`;
@@ -28,6 +31,50 @@ const decodeParticipantCookie = (
 ): { participantId: string; secret: string } | null => {
 	const [participantId, secret] = raw.split(".");
 	return participantId && secret ? { participantId, secret } : null;
+};
+
+/**
+ * Decodes + validates the join cookie for `token`'s room and returns the
+ * full participant record, including `secret`. Deliberately NOT exported:
+ * this file's top-level "use server" directive makes every exported
+ * function a directly callable, public RPC endpoint, so the plaintext
+ * `secret` used to authenticate that cookie must never be one of their
+ * return values. `currentParticipant` (below) is the exported, secret-
+ * stripped projection of this for callers that just need identity/ownership
+ * fields; `joinRoom` also calls this directly so it can check for an
+ * existing participant before creating a new one without ever exposing the
+ * secret to do so.
+ */
+const resolveParticipantFromCookie = async (
+	token: string,
+): Promise<Participant | null> => {
+	const repo = getRepo();
+	const room = await repo.getRoomByToken(token);
+	if (!room) {
+		return null;
+	}
+
+	const cookieStore = await cookies();
+	const raw = cookieStore.get(participantCookieName(room.id))?.value;
+	if (!raw) {
+		return null;
+	}
+
+	const decoded = decodeParticipantCookie(raw);
+	if (!decoded) {
+		return null;
+	}
+
+	const participant = await repo.getParticipant(decoded.participantId);
+	if (
+		!participant ||
+		participant.secret !== decoded.secret ||
+		participant.roomId !== room.id
+	) {
+		return null;
+	}
+
+	return participant;
 };
 
 /**
@@ -61,14 +108,22 @@ export const getRoomByToken = async (token: string): Promise<Room | null> =>
 	getRepo().getRoomByToken(token);
 
 /**
- * Anonymous join — meet-scheduler-guidelines.md §4.2 step 1. Creates a
- * participant and sets the httpOnly identity cookie for this room; no login,
- * just a nickname.
+ * Anonymous join — meet-scheduler-guidelines.md §4.2 step 1. Idempotent: if
+ * this browser already holds a valid identity cookie for the room, reuses
+ * that participant instead of creating another — otherwise two tabs/devices
+ * of the same browser calling joinRoom would each mint a new participant
+ * row, inflating getAggregate's participantCount denominator and making a
+ * real "전원 겹침" unreachable.
  */
 export const joinRoom = async (
 	token: string,
 	nickname: string,
 ): Promise<{ participantId: string }> => {
+	const existing = await resolveParticipantFromCookie(token);
+	if (existing) {
+		return { participantId: existing.id };
+	}
+
 	const repo = getRepo();
 	const room = await repo.getRoomByToken(token);
 	if (!room) {
@@ -96,43 +151,34 @@ export const joinRoom = async (
 	cookieStore.set(
 		participantCookieName(room.id),
 		encodeParticipantCookie(participant.id, participant.secret),
-		{ httpOnly: true, sameSite: "lax", path: "/meet" },
+		{
+			httpOnly: true,
+			sameSite: "lax",
+			path: "/meet",
+			secure: process.env.NODE_ENV === "production",
+			maxAge: PARTICIPANT_COOKIE_MAX_AGE_SECONDS,
+		},
 	);
 
 	return { participantId: participant.id };
 };
 
-/** Reads + validates the join cookie for `token`'s room; null if absent/invalid. */
+/**
+ * Reads + validates the join cookie for `token`'s room; null if
+ * absent/invalid. This is an exported Server Action (a public, directly
+ * callable endpoint), so it never returns the participant's `secret` — see
+ * resolveParticipantFromCookie above for the full record used internally.
+ */
 export const currentParticipant = async (
 	token: string,
-): Promise<Participant | null> => {
-	const repo = getRepo();
-	const room = await repo.getRoomByToken(token);
-	if (!room) {
+): Promise<Omit<Participant, "secret"> | null> => {
+	const participant = await resolveParticipantFromCookie(token);
+	if (!participant) {
 		return null;
 	}
 
-	const cookieStore = await cookies();
-	const raw = cookieStore.get(participantCookieName(room.id))?.value;
-	if (!raw) {
-		return null;
-	}
-
-	const decoded = decodeParticipantCookie(raw);
-	if (!decoded) {
-		return null;
-	}
-
-	const participant = await repo.getParticipant(decoded.participantId);
-	if (
-		!participant ||
-		participant.secret !== decoded.secret ||
-		participant.roomId !== room.id
-	) {
-		return null;
-	}
-
-	return participant;
+	const { secret, ...publicParticipant } = participant;
+	return publicParticipant;
 };
 
 /**
@@ -151,7 +197,7 @@ export const saveAvailability = async (
 		throw new Error("ROOM_NOT_FOUND");
 	}
 
-	const participant = await currentParticipant(token);
+	const participant = await resolveParticipantFromCookie(token);
 	if (!participant) {
 		throw new Error("NOT_JOINED");
 	}
@@ -166,7 +212,7 @@ export const saveAvailability = async (
 
 /** The calling participant's own saved slot isos — seeds the "내 가능 시간" grid on load/reload. */
 export const getMyAvailability = async (token: string): Promise<string[]> => {
-	const participant = await currentParticipant(token);
+	const participant = await resolveParticipantFromCookie(token);
 	if (!participant) {
 		return [];
 	}

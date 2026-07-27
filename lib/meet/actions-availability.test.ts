@@ -140,4 +140,26 @@ describe("join + availability + aggregate actions", () => {
 
 		await expect(saveAvailability(token, ["not-a-real-iso"])).rejects.toThrow();
 	});
+
+	it("currentParticipant never returns the participant's secret", async () => {
+		useJar("solo-browser-2");
+		const { token } = await createRoom(baseRoomInput);
+		await joinRoom(token, "혼자");
+
+		const participant = await currentParticipant(token);
+		expect(participant).not.toBeNull();
+		expect(participant).not.toHaveProperty("secret");
+	});
+
+	it("joinRoom is idempotent: rejoining the same browser reuses the participant instead of creating a second one", async () => {
+		useJar("repeat-browser");
+		const { token } = await createRoom(baseRoomInput);
+
+		const first = await joinRoom(token, "닉네임A");
+		const second = await joinRoom(token, "다른닉네임");
+		expect(second.participantId).toBe(first.participantId);
+
+		const { participantCount } = await getAggregate(token);
+		expect(participantCount).toBe(1);
+	});
 });
