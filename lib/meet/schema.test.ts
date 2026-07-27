@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { roomInputSchema } from "./schema";
+import {
+	availabilityIsosSchema,
+	nicknameSchema,
+	roomInputSchema,
+} from "./schema";
 
 const validInput = {
 	name: "저녁 약속",
@@ -114,5 +118,54 @@ describe("roomInputSchema", () => {
 				meetStart: "2026-08-01T00:00:00Z",
 			}).success,
 		).toBe(false);
+	});
+});
+
+describe("nicknameSchema", () => {
+	it("accepts a plain nickname", () => {
+		expect(nicknameSchema.safeParse("테스터").success).toBe(true);
+	});
+
+	it("trims surrounding whitespace", () => {
+		const result = nicknameSchema.safeParse("  테스터  ");
+		expect(result.success && result.data).toBe("테스터");
+	});
+
+	it("rejects an empty or whitespace-only nickname", () => {
+		expect(nicknameSchema.safeParse("").success).toBe(false);
+		expect(nicknameSchema.safeParse("   ").success).toBe(false);
+	});
+
+	it("rejects a nickname longer than 20 chars", () => {
+		expect(nicknameSchema.safeParse("가".repeat(21)).success).toBe(false);
+	});
+});
+
+describe("availabilityIsosSchema", () => {
+	it("accepts a list of well-formed slot isos", () => {
+		expect(
+			availabilityIsosSchema.safeParse([
+				"2026-08-01T09:00:00",
+				"2026-08-01T10:00:00",
+			]).success,
+		).toBe(true);
+	});
+
+	it("accepts an empty list (clearing all availability)", () => {
+		expect(availabilityIsosSchema.safeParse([]).success).toBe(true);
+	});
+
+	it("rejects a malformed iso entry", () => {
+		expect(availabilityIsosSchema.safeParse(["not-a-real-iso"]).success).toBe(
+			false,
+		);
+	});
+
+	it("rejects a payload over the max slot count", () => {
+		const tooMany = Array.from(
+			{ length: 1501 },
+			(_, i) => `2026-08-01T${String(i % 24).padStart(2, "0")}:00:00`,
+		);
+		expect(availabilityIsosSchema.safeParse(tooMany).success).toBe(false);
 	});
 });

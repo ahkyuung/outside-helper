@@ -125,4 +125,19 @@ describe("join + availability + aggregate actions", () => {
 
 		expect(await getRoomByToken(token)).toBeNull();
 	});
+
+	it("rejects a join with an empty/whitespace nickname", async () => {
+		useJar("owner-browser-4");
+		const { token } = await createRoom(baseRoomInput);
+
+		await expect(joinRoom(token, "   ")).rejects.toThrow();
+	});
+
+	it("rejects saveAvailability with a malformed slot iso", async () => {
+		useJar("owner-browser-5");
+		const { token } = await createRoom(baseRoomInput);
+		await joinRoom(token, "닉네임A");
+
+		await expect(saveAvailability(token, ["not-a-real-iso"])).rejects.toThrow();
+	});
 });

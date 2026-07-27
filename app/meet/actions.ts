@@ -4,7 +4,11 @@ import { cookies } from "next/headers";
 import { getSession } from "@/lib/auth";
 import { aggregate } from "@/lib/meet/aggregate";
 import { getRepo } from "@/lib/meet/repo";
-import { roomInputSchema } from "@/lib/meet/schema";
+import {
+	availabilityIsosSchema,
+	nicknameSchema,
+	roomInputSchema,
+} from "@/lib/meet/schema";
 import type { Participant, Room, RoomInput } from "@/lib/meet/types";
 
 // Participant identity cookie — meet-scheduler-guidelines.md §4.2 /
@@ -71,6 +75,10 @@ export const joinRoom = async (
 		throw new Error("ROOM_NOT_FOUND");
 	}
 
+	// A Server Action is a directly callable RPC endpoint regardless of what
+	// NicknameSheet's own input enforces client-side, so re-validate here.
+	const validatedNickname = nicknameSchema.parse(nickname);
+
 	const session = await getSession();
 	// TODO: lib/auth.ts's mock getSession() returns the same fixed user for
 	// every visitor, so this is always true in dev/E2E regardless of who
@@ -78,7 +86,11 @@ export const joinRoom = async (
 	// real users (user, tomorrow).
 	const isOwner = session?.userId === room.ownerId;
 
-	const participant = await repo.addParticipant(room.id, nickname, isOwner);
+	const participant = await repo.addParticipant(
+		room.id,
+		validatedNickname,
+		isOwner,
+	);
 
 	const cookieStore = await cookies();
 	cookieStore.set(
@@ -144,7 +156,12 @@ export const saveAvailability = async (
 		throw new Error("NOT_JOINED");
 	}
 
-	await repo.replaceAvailability(participant.id, room.id, isos);
+	// AvailabilityGrid only ever sends its own well-formed selection, but a
+	// Server Action is a directly callable RPC endpoint regardless of that —
+	// re-validate the shape here.
+	const validatedIsos = availabilityIsosSchema.parse(isos);
+
+	await repo.replaceAvailability(participant.id, room.id, validatedIsos);
 };
 
 /** The calling participant's own saved slot isos — seeds the "내 가능 시간" grid on load/reload. */

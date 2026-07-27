@@ -10,10 +10,13 @@ interface DeleteRoomButtonProps {
 
 /**
  * 생성자 전용 "관리(삭제)" — meet-scheduler-guidelines.md §4.2, rendered into
- * BlurNav's right-side `action` slot. Kept as its own Client Component
- * (rather than threading an onClick through GroupRow) because GroupRow's
- * module has no "use client" directive — a Server Component can render this
- * component as a child, but couldn't hand GroupRow a function prop directly.
+ * `BlurNav`'s right-side `action` slot (a plain `ReactNode` prop). Needs its
+ * own "use client" boundary here because it needs `onClick`/state/`useRouter`,
+ * none of which a Server Component (the room page, or `BlurNav` itself) can
+ * host — the room page can render this component as a child, but couldn't
+ * hand a function prop to a Server Component the way it can to a Client one
+ * (the same reason a plain function prop can't be threaded through
+ * `GroupRow`, which also has no "use client").
  *
  * The confirm step is a small custom alert matching design-guidelines.md
  * §5.2's native-alert shape (width 272, radius 14, separator/opaque divider)
@@ -23,12 +26,18 @@ interface DeleteRoomButtonProps {
 export const DeleteRoomButton = ({ token }: DeleteRoomButtonProps) => {
 	const router = useRouter();
 	const [open, setOpen] = useState(false);
+	const [error, setError] = useState<string | null>(null);
 	const [isPending, startTransition] = useTransition();
 
 	const handleConfirm = () => {
+		setError(null);
 		startTransition(async () => {
-			await deleteRoom(token);
-			router.push("/");
+			try {
+				await deleteRoom(token);
+				router.push("/");
+			} catch {
+				setError("삭제하지 못했습니다. 잠시 후 다시 시도해 주세요.");
+			}
 		});
 	};
 
@@ -51,6 +60,9 @@ export const DeleteRoomButton = ({ token }: DeleteRoomButtonProps) => {
 							<p className="mt-1 text-[13px] text-label-secondary">
 								삭제하면 참여자의 가능 시간도 모두 사라지며 되돌릴 수 없습니다.
 							</p>
+							{error ? (
+								<p className="mt-2 text-[13px] text-label-secondary">{error}</p>
+							) : null}
 						</div>
 						<div className="flex border-t border-[rgba(60,60,67,.29)]">
 							<button

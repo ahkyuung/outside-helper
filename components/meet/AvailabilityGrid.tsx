@@ -1,7 +1,7 @@
 "use client";
 
 import type { PointerEvent, ReactNode } from "react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { saveAvailability } from "@/app/meet/actions";
 import { quantizeLevel } from "@/lib/meet/aggregate";
 import type { Slot } from "@/lib/meet/types";
@@ -145,6 +145,37 @@ const MineGrid = ({ token, columns, initialSelectedIsos }: MineModeProps) => {
 	const isDraggingRef = useRef(false);
 	const paintModeRef = useRef<PaintMode>("select");
 	const hasMountedRef = useRef(false);
+	const isSavingRef = useRef(false);
+	const queuedIsosRef = useRef<string[] | null>(null);
+
+	// Sends `isos`, and — if another edit landed while this request was in
+	// flight — immediately sends that too once it resolves. Never runs two
+	// saveAvailability calls concurrently: both are unconditional full-set
+	// overwrites with no ordering guard, so if an older request's response
+	// arrived after a newer one's, it would silently revert the selection to
+	// a stale value.
+	const runSave = useCallback(
+		(isos: string[]) => {
+			isSavingRef.current = true;
+			setSaveStatus("saving");
+			saveAvailability(token, isos)
+				.then(() => {
+					const queued = queuedIsosRef.current;
+					queuedIsosRef.current = null;
+					if (queued) {
+						runSave(queued);
+					} else {
+						isSavingRef.current = false;
+						setSaveStatus("saved");
+					}
+				})
+				.catch(() => {
+					isSavingRef.current = false;
+					setSaveStatus("error");
+				});
+		},
+		[token],
+	);
 
 	// Debounced autosave, no separate save button — meet-scheduler-guidelines.md
 	// §4.2 step 2. Skips the first run so loading a grid that already matches
@@ -155,16 +186,17 @@ const MineGrid = ({ token, columns, initialSelectedIsos }: MineModeProps) => {
 			return;
 		}
 
-		setSaveStatus("saving");
 		const isos = [...selected];
 		const timeout = setTimeout(() => {
-			saveAvailability(token, isos)
-				.then(() => setSaveStatus("saved"))
-				.catch(() => setSaveStatus("error"));
+			if (isSavingRef.current) {
+				queuedIsosRef.current = isos;
+			} else {
+				runSave(isos);
+			}
 		}, SAVE_DEBOUNCE_MS);
 
 		return () => clearTimeout(timeout);
-	}, [selected, token]);
+	}, [selected, runSave]);
 
 	const applyPaint = (iso: string, paintMode: PaintMode) => {
 		setSelected((prev) => {

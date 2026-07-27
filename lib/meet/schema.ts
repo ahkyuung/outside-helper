@@ -75,3 +75,26 @@ export const roomInputSchema = z
 	});
 
 export type RoomInputForm = z.infer<typeof roomInputSchema>;
+
+const MAX_NICKNAME_LENGTH = 20;
+
+/**
+ * Validates a join nickname at the Server Action boundary — joinRoom is
+ * directly callable regardless of NicknameSheet's own client-side checks
+ * (trim + maxLength), so those have to be enforced again here.
+ */
+export const nicknameSchema = z
+	.string()
+	.trim()
+	.min(1, "닉네임을 입력해 주세요.")
+	.max(MAX_NICKNAME_LENGTH, "닉네임은 20자 이하여야 합니다.");
+
+// Generous upper bound — meet-scheduler-guidelines.md §3.1 caps 만남주 at 31
+// days; even at the finer 30-minute slot size that's 31 * 48 = 1,488 slots,
+// so 1,500 leaves headroom without accepting an unbounded payload.
+const MAX_AVAILABILITY_SLOTS = 1500;
+
+/** Validates saveAvailability's slot isos at the Server Action boundary. */
+export const availabilityIsosSchema = z
+	.array(z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/))
+	.max(MAX_AVAILABILITY_SLOTS);
