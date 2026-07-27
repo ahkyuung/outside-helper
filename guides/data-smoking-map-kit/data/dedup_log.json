@@ -1,0 +1,51 @@
+[
+  {
+    "kept": "guro-034",
+    "kept_name": "에이스테크노타워1차",
+    "dropped": "guro-047",
+    "dropped_name": "에이스테크노타워 1차",
+    "reason": "동일 주소 + 동일 명칭 (유사도 1.00)"
+  },
+  {
+    "kept": "guro-016",
+    "kept_name": "에이스하이엔드타워 1차",
+    "dropped": "guro-039",
+    "dropped_name": "에이스하이앤드타워 1차",
+    "reason": "동일 주소 + 동일 명칭 (유사도 0.91)"
+  },
+  {
+    "kept": "jungnang-156",
+    "kept_name": "휘트니스 놀이터",
+    "dropped": "jungnang-176",
+    "dropped_name": "휘트니스 놀이터",
+    "reason": "동일 주소 + 동일 명칭 (유사도 1.00)"
+  },
+  {
+    "kept": "jungnang-158",
+    "kept_name": "서울 스포츠센터",
+    "dropped": "jungnang-178",
+    "dropped_name": "서울스포츠센터",
+    "reason": "동일 주소 + 동일 명칭 (유사도 1.00)"
+  },
+  {
+    "kept": "busanseo-20",
+    "kept_name": "송도해수피아",
+    "dropped": "busanseo-29",
+    "dropped_name": "송도해수피아",
+    "reason": "동일 주소 + 동일 명칭 (유사도 1.00)"
+  },
+  {
+    "kept": "gwangjin2023-083",
+    "kept_name": "실로암 목욕장",
+    "dropped": "gwangjin2023-084",
+    "dropped_name": "실로암 목욕장",
+    "reason": "동일 주소 + 동일 명칭 (유사도 1.00)"
+  },
+  {
+    "kept": "guro-040",
+    "kept_name": "벽산디지털밸리 1차",
+    "dropped": "guro-041",
+    "dropped_name": "e스페이스 타워",
+    "reason": "원본 \"(중복)\" 표기 + 동일 도로명주소 (명칭은 aka로 보존)"
+  }
+]
