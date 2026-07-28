@@ -64,5 +64,21 @@
 	}
 	body {
 		@apply bg-background text-foreground;
+		letter-spacing: -0.01em;
+		font-family: -apple-system, "Apple SD Gothic Neo", system-ui, sans-serif;
 	}
+	/* iOS grouped background (design-guidelines.md §1 bg/grouped) — light only;
+	   dark mode tokens aren't defined yet (design-guidelines.md §10), so this
+	   must not override the existing --background/.dark theming. */
+	:root:not(.dark) body {
+		background: #f2f2f7;
+	}
+}
+
+/* iOS HIG type scale — guides/design/design-guidelines.md §2 */
+.text-title-lg {
+	font-size: 34px;
+	font-weight: 700;
+	letter-spacing: -0.028em;
+	line-height: 1.15;
 }
