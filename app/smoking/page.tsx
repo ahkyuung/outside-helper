@@ -14,12 +14,14 @@ import { BlurNav } from "@/components/shell/BlurNav";
 import { CoverageBanner } from "@/components/smoking/CoverageBanner";
 import { FilterPanel } from "@/components/smoking/FilterPanel";
 import { MapPlaceholder } from "@/components/smoking/MapPlaceholder";
+import { SpotDetailSheet } from "@/components/smoking/SpotDetailSheet";
 import { SpotRow } from "@/components/smoking/SpotRow";
 import { getStore, type SpotStore } from "@/lib/smoking/store";
 import {
 	type Category,
 	DEFAULT_CATEGORIES,
 	FILTERABLE_CATEGORIES,
+	type Spot,
 	type SpotWithDistance,
 } from "@/lib/smoking/types";
 
@@ -94,6 +96,7 @@ const SmokingScreen = () => {
 	const [regionCount, setRegionCount] = useState<number | null>(null);
 	const [loadError, setLoadError] = useState(false);
 	const [filterOpen, setFilterOpen] = useState(false);
+	const [selectedSpot, setSelectedSpot] = useState<Spot | null>(null);
 	// Guards against an older, slow load "winning" over a newer one (e.g. the
 	// filter changes again, or retry is pressed, before the previous load
 	// resolves) — the previous run's callback recognizes it's stale and
@@ -193,7 +196,7 @@ const SmokingScreen = () => {
 			) : null}
 
 			<div className="flex items-center gap-2 px-5 pt-3">
-				{/* Display-only — search behavior is wired in Cycle 2. */}
+				{/* Display-only — search behavior is wired in Task 2.2. */}
 				<div className="flex h-[38px] flex-1 items-center gap-2 rounded-[10px] bg-fill-tertiary px-3">
 					<Search size={16} strokeWidth={2} className="text-label-secondary" />
 					<span className="text-[16px] text-label-secondary">
@@ -253,9 +256,17 @@ const SmokingScreen = () => {
 						</div>
 					) : null
 				) : (
-					spots.map((spot) => <SpotRow key={spot.id} spot={spot} />)
+					spots.map((spot) => (
+						<SpotRow key={spot.id} spot={spot} onSelect={setSelectedSpot} />
+					))
 				)}
 			</div>
+
+			<SpotDetailSheet
+				key={selectedSpot?.id ?? "closed"}
+				spot={selectedSpot}
+				onClose={() => setSelectedSpot(null)}
+			/>
 		</main>
 	);
 };

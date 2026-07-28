@@ -122,6 +122,21 @@ export const CATEGORY_LABEL: Record<Category, string> = {
 };
 
 /**
+ * Korean display labels for `facility_form` — smoking-guidelines.md §3.5 /
+ * kit SPEC §3-2 field-rules table lists only 3 user-facing words
+ * (개방형/부분개방형/밀폐형); SCHEMA.md §"facility_form" additionally
+ * distinguishes `fully_open`(완전개방형) from `open`(개방형) for data-modeling
+ * purposes, but both product-facing docs collapse that pair to a single
+ * "개방형" label, so `fully_open` and `open` map to the same string here.
+ */
+export const FACILITY_FORM_LABEL: Record<FacilityForm, string> = {
+	fully_open: "개방형",
+	open: "개방형",
+	partially_open: "부분개방형",
+	enclosed: "밀폐형",
+};
+
+/**
  * The 3 categories `FilterPanel` renders a toggle for, in display order —
  * design/smoking-guidelines.md §3.2. `unspecified` has no toggle (kit
  * SPEC §2: 5 records, no UI control, always queried) so it's deliberately
