@@ -69,3 +69,22 @@ test("pressing Escape closes the sheet", async ({ page }) => {
 	await page.keyboard.press("Escape");
 	await expect(sheet).not.toBeVisible();
 });
+
+test("closing the sheet returns focus to the row that opened it", async ({
+	page,
+}) => {
+	await page.goto("/smoking");
+
+	// Clicking focuses the row itself (a <button>) before its onClick opens
+	// the sheet — app/smoking/page.tsx stashes that as the focus-restore
+	// target before the row's subtree goes `inert`.
+	const firstRow = page.getByTestId("spot-row").first();
+	await firstRow.click();
+
+	const sheet = page.getByTestId("spot-detail-sheet");
+	await expect(sheet).toBeVisible();
+
+	await page.keyboard.press("Escape");
+	await expect(sheet).not.toBeVisible();
+	await expect(firstRow).toBeFocused();
+});

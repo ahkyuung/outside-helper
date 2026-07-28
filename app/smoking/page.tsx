@@ -103,6 +103,13 @@ const SmokingScreen = () => {
 	// resolves) — the previous run's callback recognizes it's stale and
 	// skips setState instead of racing.
 	const latestRequestRef = useRef(0);
+	// The row/search-result that opened the currently-open sheet, so focus
+	// can return to it on close. Captured here — *before* `setSelectedSpot`
+	// marks the list wrapper `inert` below — because `inert` blurs its
+	// subtree immediately; reading `document.activeElement` any later (e.g.
+	// inside SpotDetailSheet's own effect) would only ever see the blurred
+	// result, `<body>`.
+	const triggerRef = useRef<HTMLElement | null>(null);
 
 	// Origin resolution: current position if granted, silent 서울시청
 	// fallback otherwise (kit SPEC §3-1) — runs once on mount.
@@ -182,6 +189,21 @@ const SmokingScreen = () => {
 		loadSpots();
 	}, [loadSpots]);
 
+	// Runs after the sheet-closed render has committed (not synchronously
+	// inside the close handler, which fires before React re-renders) — by
+	// then `selectedSpot === null` means the list wrapper is no longer
+	// `inert`, so the trigger can actually receive focus again.
+	useEffect(() => {
+		if (selectedSpot === null) {
+			triggerRef.current?.focus();
+		}
+	}, [selectedSpot]);
+
+	const handleSelectSpot = (spot: Spot) => {
+		triggerRef.current = document.activeElement as HTMLElement | null;
+		setSelectedSpot(spot);
+	};
+
 	const handleCategoriesChange = (next: Category[]) => {
 		const params = new URLSearchParams(searchParams.toString());
 		params.set(CAT_PARAM, next.join(","));
@@ -205,7 +227,7 @@ const SmokingScreen = () => {
 				) : null}
 
 				<div className="flex items-center gap-2 px-5 pt-3">
-					<SpotSearch onSelect={setSelectedSpot} />
+					<SpotSearch onSelect={handleSelectSpot} />
 					<button
 						type="button"
 						onClick={() => setFilterOpen((open) => !open)}
@@ -251,7 +273,7 @@ const SmokingScreen = () => {
 						hasNearbyCoverage ? (
 							<div className="mt-8 text-center">
 								<p className="text-[15.5px] text-label-secondary">
-									주변 1km 안에 등록된 흡연구역이 없어요.
+									주변에 등록된 흡연구역이 없어요.
 								</p>
 								<p className="mt-1 text-[13px] text-label-tertiary">
 									이 지역은 아직 데이터가 없을 수 있습니다.
@@ -260,7 +282,7 @@ const SmokingScreen = () => {
 						) : null
 					) : (
 						spots.map((spot) => (
-							<SpotRow key={spot.id} spot={spot} onSelect={setSelectedSpot} />
+							<SpotRow key={spot.id} spot={spot} onSelect={handleSelectSpot} />
 						))
 					)}
 				</div>

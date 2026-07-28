@@ -27,11 +27,13 @@ export const SpotSearch = ({ onSelect }: SpotSearchProps) => {
 	const latestRequestRef = useRef(0);
 	const containerRef = useRef<HTMLDivElement>(null);
 	const resultsId = useId();
-	// The dropdown (results, empty-state, or error) is showing whenever any
-	// of the three render below — drives the input's aria-expanded so a
-	// screen-reader user is told results appeared, even though full
-	// listbox arrow-key navigation isn't wired up (see the //TODO below).
-	const dropdownVisible = searchError || results !== null;
+	// `role="listbox"` (and the combobox's `aria-expanded`) only ever applies
+	// to the actual options case below — a container whose only child is a
+	// `<p>` (the error/empty-results messages) has no `option` descendants,
+	// which is invalid listbox markup. Those two states render as a plain
+	// `role="status"` message instead, announced via the live region rather
+	// than the listbox/aria-expanded pairing.
+	const hasResultOptions = results !== null && results.length > 0;
 
 	useEffect(() => {
 		const trimmed = query.trim();
@@ -98,7 +100,7 @@ export const SpotSearch = ({ onSelect }: SpotSearchProps) => {
 					aria-label="이름, 주소로 검색"
 					role="combobox"
 					aria-haspopup="listbox"
-					aria-expanded={dropdownVisible}
+					aria-expanded={hasResultOptions}
 					aria-controls={resultsId}
 					className="w-full bg-transparent text-[16px] text-label-primary outline-none placeholder:text-label-secondary"
 				/>
@@ -107,11 +109,22 @@ export const SpotSearch = ({ onSelect }: SpotSearchProps) => {
 				<div
 					id={resultsId}
 					data-testid="search-results"
-					role="listbox"
+					role="status"
 					className="absolute inset-x-0 top-[calc(100%+6px)] z-20 rounded-card bg-white shadow-[0_4px_20px_rgba(0,0,0,.12)]"
 				>
 					<p className="px-4 py-3 text-[14px] text-label-secondary">
 						검색 중 문제가 발생했어요. 잠시 후 다시 시도해 주세요.
+					</p>
+				</div>
+			) : results && !hasResultOptions ? (
+				<div
+					id={resultsId}
+					data-testid="search-results"
+					role="status"
+					className="absolute inset-x-0 top-[calc(100%+6px)] z-20 rounded-card bg-white shadow-[0_4px_20px_rgba(0,0,0,.12)]"
+				>
+					<p className="px-4 py-3 text-[14px] text-label-secondary">
+						검색 결과가 없습니다.
 					</p>
 				</div>
 			) : results ? (
@@ -122,11 +135,7 @@ export const SpotSearch = ({ onSelect }: SpotSearchProps) => {
 					aria-label="검색 결과"
 					className="absolute inset-x-0 top-[calc(100%+6px)] z-20 max-h-[320px] overflow-y-auto rounded-card bg-white shadow-[0_4px_20px_rgba(0,0,0,.12)]"
 				>
-					{results.length === 0 ? (
-						<p className="px-4 py-3 text-[14px] text-label-secondary">
-							검색 결과가 없습니다.
-						</p>
-					) : (
+					{
 						// TODO: arrow-key navigation between options (ArrowUp/Down to
 						// move, Enter to select) isn't wired up — out of scope for now,
 						// but a real listbox eventually needs it for keyboard-only use.
@@ -151,7 +160,7 @@ export const SpotSearch = ({ onSelect }: SpotSearchProps) => {
 								</span>
 							</button>
 						))
-					)}
+					}
 				</div>
 			) : null}
 		</div>

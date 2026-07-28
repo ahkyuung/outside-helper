@@ -45,7 +45,10 @@ export interface SpotSource {
 	dataset: string;
 	provider: string;
 	source_id: string;
-	reference_date: string;
+	/** sql/001_schema.sql: `source_reference_date date`, nullable — the kit
+	 * dataset's dates are uneven (SCHEMA.md §1), so callers must handle a
+	 * missing reference date rather than assume every record has one. */
+	reference_date: string | null;
 }
 
 export interface MergedFromEntry {

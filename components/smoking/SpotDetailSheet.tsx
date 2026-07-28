@@ -37,8 +37,13 @@ const toIsoDateString = (date: Date): string => {
 /** kit SPEC §3-2 "신뢰도 문구": true once `referenceDateIso` is 2+ calendar
  * years old relative to now. String comparison (see `toIsoDateString`)
  * avoids the UTC/local skew a `new Date(referenceDateIso)` round-trip would
- * introduce. */
-const isStaleReference = (referenceDateIso: string): boolean => {
+ * introduce. `null` (no reference date on record — sql/001_schema.sql's
+ * `source_reference_date` is nullable) is never stale — there's nothing to
+ * warn about without a date to compare. */
+const isStaleReference = (referenceDateIso: string | null): boolean => {
+	if (referenceDateIso === null) {
+		return false;
+	}
 	const cutoff = new Date();
 	cutoff.setFullYear(cutoff.getFullYear() - STALE_YEARS);
 	return referenceDateIso <= toIsoDateString(cutoff);
@@ -96,18 +101,23 @@ export const SpotDetailSheet = ({ spot, onClose }: SpotDetailSheetProps) => {
 		onCloseRef.current = onClose;
 	});
 
-	// Focuses the sheet on open, restores focus to whatever opened it (row/
-	// search-result tap) on close, closes on Escape, and flags the instance
-	// as unmounted so pending timers below (the directions-fallback redirect,
-	// the copy-feedback reset) never fire after the sheet itself is gone.
+	// Focuses the sheet on open, closes on Escape, and flags the instance as
+	// unmounted so pending timers below (the directions-fallback redirect, the
+	// copy-feedback reset) never fire after the sheet itself is gone.
 	// This instance only ever renders with a spot once — see the keying note
 	// above — so gating on `spot` makes this effectively a mount/unmount
 	// effect, run once, not on every render.
+	//
+	// Restoring focus to whatever opened the sheet is *not* this effect's
+	// job: by the time this runs, the caller (app/smoking/page.tsx) has
+	// already marked the row/search-result subtree `inert`, which blurs it
+	// first — reading `document.activeElement` here would only ever capture
+	// `<body>`. The caller stashes the real trigger element itself, before
+	// going inert, and restores focus to it on close.
 	useEffect(() => {
 		if (!spot) {
 			return;
 		}
-		const previouslyFocused = document.activeElement as HTMLElement | null;
 		closeButtonRef.current?.focus();
 
 		const handleKeyDown = (event: KeyboardEvent) => {
@@ -120,7 +130,6 @@ export const SpotDetailSheet = ({ spot, onClose }: SpotDetailSheetProps) => {
 		return () => {
 			isMountedRef.current = false;
 			document.removeEventListener("keydown", handleKeyDown);
-			previouslyFocused?.focus?.();
 		};
 	}, [spot]);
 
@@ -136,10 +145,13 @@ export const SpotDetailSheet = ({ spot, onClose }: SpotDetailSheetProps) => {
 	]
 		.filter((part): part is string => part !== null)
 		.join(" · ");
-	const stale = isStaleReference(spot.source.reference_date);
+	const referenceDate = spot.source.reference_date;
+	const stale = isStaleReference(referenceDate);
 	// Read the year straight out of the "YYYY-MM-DD" string rather than via
-	// `new Date(...).getFullYear()` — see `toIsoDateString`'s comment.
-	const referenceYear = Number(spot.source.reference_date.slice(0, 4));
+	// `new Date(...).getFullYear()` — see `toIsoDateString`'s comment. `null`
+	// when the record has no reference date (see `SpotSource.reference_date`).
+	const referenceYear =
+		referenceDate !== null ? Number(referenceDate.slice(0, 4)) : null;
 
 	const handleCopyAddress = async () => {
 		try {
@@ -256,13 +268,22 @@ export const SpotDetailSheet = ({ spot, onClose }: SpotDetailSheetProps) => {
 						관리: {spot.operator}
 					</p>
 				) : null}
-				<p className="mt-1 text-[13.5px] text-label-secondary">
-					정보 기준일: {spot.source.reference_date}
-				</p>
-				{stale ? (
-					<p className="mt-1 text-[13px] text-orange-text">
-						{referenceYear}년 기준 정보입니다. 현재는 운영하지 않을 수 있어요.
-					</p>
+				{/* No reference date on record (nullable in sql/001_schema.sql,
+				    uneven across the kit dataset) — render nothing rather than a
+				    blank "정보 기준일: " line or a stale-warning computed from
+				    nothing. */}
+				{referenceDate !== null ? (
+					<>
+						<p className="mt-1 text-[13.5px] text-label-secondary">
+							정보 기준일: {referenceDate}
+						</p>
+						{stale ? (
+							<p className="mt-1 text-[13px] text-orange-text">
+								{referenceYear}년 기준 정보입니다. 현재는 운영하지 않을 수
+								있어요.
+							</p>
+						) : null}
+					</>
 				) : null}
 
 				{hasCoords(spot) ? (
