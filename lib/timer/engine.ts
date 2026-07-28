@@ -25,6 +25,7 @@ export const startRun = (presetId: string): RunState => ({
 	index: 0,
 	startedAt: null,
 	elapsedBeforeSec: 0,
+	completedSec: 0,
 	status: "idle",
 });
 
@@ -43,16 +44,30 @@ export const pause = (run: RunState, now: number): RunState => ({
 	elapsedBeforeSec: elapsedSec(run, now),
 });
 
-/** Advance to the next task, resetting elapsed; done once past the last task. */
+/**
+ * Advance to the next task, resetting elapsed; done once past the last task.
+ * `completedSec` accumulates the FINISHING task's real elapsed exactly once
+ * here — computed from `run` (the pre-skip state) via `elapsedSec`, which
+ * already accounts for any pause/resume the task went through, not just the
+ * time since its last resume. Both branches add it: skipping past the last
+ * task still needs the last task's own time folded in before `done`.
+ */
 export const skip = (run: RunState, preset: Preset, now: number): RunState => {
+	const finished = elapsedSec(run, now);
 	const next = run.index + 1;
 	if (next >= preset.tasks.length) {
-		return { ...run, status: "done", startedAt: null };
+		return {
+			...run,
+			status: "done",
+			startedAt: null,
+			completedSec: run.completedSec + finished,
+		};
 	}
 	return {
 		...run,
 		index: next,
 		elapsedBeforeSec: 0,
 		startedAt: run.status === "running" ? now : null,
+		completedSec: run.completedSec + finished,
 	};
 };

@@ -52,3 +52,31 @@ it("skip advances index and resets elapsed; last → done", () => {
 	const s2 = skip(s1, P, 60_000);
 	expect(s2.status).toBe("done");
 });
+
+it("skip accumulates completedSec with each finished task's elapsed", () => {
+	const r = start(startRun("p"), 0);
+	const s1 = skip(r, P, 50_000); // task 1 ran 50s uninterrupted
+	expect(s1.completedSec).toBe(50);
+	const s2 = skip(s1, P, 50_000 + 60_000); // task 2 ran 60s uninterrupted
+	expect(s2.status).toBe("done");
+	expect(s2.completedSec).toBe(110); // 50 + 60, not just the last task's 60
+});
+
+it("skip after a mid-task pause/resume uses real elapsed, not a stale baseline", () => {
+	// task 1: runs 70s straight, then skipped.
+	const r = start(startRun("p"), 0);
+	const s1 = skip(r, P, 70_000);
+	expect(s1.completedSec).toBe(70);
+
+	// task 2: runs 30s, paused, resumed, runs another 40s (70s real total),
+	// then skipped. Regression case for the double-count bug — completedSec
+	// must reflect the task's true elapsed (70), not `elapsedBeforeSec` (the
+	// 30s pause-time baseline) plus something added on top of it elsewhere.
+	// `s1` is already running (startedAt: 70_000) from the skip above.
+	const paused = pause(s1, 70_000 + 30_000);
+	expect(paused.elapsedBeforeSec).toBe(30);
+	const resumed = start(paused, 70_000 + 40_000);
+	const s2 = skip(resumed, P, 70_000 + 40_000 + 40_000);
+	expect(s2.status).toBe("done");
+	expect(s2.completedSec).toBe(70 + 70); // task1 (70) + task2's real 70, not 70+30
+});

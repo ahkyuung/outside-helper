@@ -5,14 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { fireStepAlert, unlockAudio } from "@/lib/timer/alert";
 import { totalPlanSec } from "@/lib/timer/duration";
-import {
-	elapsedSec,
-	pause,
-	remainingSec,
-	skip,
-	start,
-	startRun,
-} from "@/lib/timer/engine";
+import { pause, remainingSec, skip, start, startRun } from "@/lib/timer/engine";
 import { clearRun, loadRun, saveRun } from "@/lib/timer/runStorage";
 import type { Preset, RunState } from "@/lib/timer/types";
 import { ControlBar } from "./ControlBar";
@@ -44,22 +37,22 @@ const initialRun = (preset: Preset): RunState => {
  * 실행 화면 — timer-guidelines.md §4.3. Timestamp-based per the plan: a
  * 250ms tick only ever advances a `now` timestamp, and every displayed value
  * (`remainingSec`/`elapsedSec`) is recomputed from it through the pure engine
- * on each render — nothing accumulates locally, so a throttled/backgrounded
- * tab or a reload stays accurate.
+ * on each render. The finished-tasks total (`run.completedSec`) lives in
+ * `RunState` itself, set by `engine.ts`'s `skip` — nothing is shadow-tracked
+ * in component state, so a throttled/backgrounded tab or a reload stays
+ * accurate, and `DoneSummary`'s total can't drift from what actually ran.
  */
 export const RunScreen = ({ preset }: RunScreenProps) => {
 	const router = useRouter();
 	const [run, setRun] = useState<RunState>(() => initialRun(preset));
 	const [now, setNow] = useState(() => Date.now());
 	const [isFlashing, setIsFlashing] = useState(false);
-	// RunState resets elapsedBeforeSec per task on `skip` (engine.ts), so it
-	// can't tell us the finished run's total actual time on its own — this
-	// keeps a running sum of every task already skipped past, added to
-	// alongside (not instead of) saving the RunState itself.
-	const [completedElapsedSec, setCompletedElapsedSec] = useState(0);
 	// Previous tick's remaining seconds, to detect the running→overtime
 	// crossing as an edge (fire once) rather than on every tick it's true.
 	const prevRemainingRef = useRef<number | null>(null);
+	// The pending "turn the flash back off" timeout, so it can be cancelled
+	// if the tick effect tears down (task change/pause/unmount) before it fires.
+	const flashTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
 	useEffect(() => {
 		saveRun(run);
@@ -83,12 +76,21 @@ export const RunScreen = ({ preset }: RunScreenProps) => {
 			) {
 				fireStepAlert();
 				setIsFlashing(true);
-				setTimeout(() => setIsFlashing(false), FLASH_MS);
+				flashTimeoutRef.current = setTimeout(
+					() => setIsFlashing(false),
+					FLASH_MS,
+				);
 			}
 			prevRemainingRef.current = remaining;
 			setNow(nowMs);
 		}, TICK_MS);
-		return () => clearInterval(interval);
+		return () => {
+			clearInterval(interval);
+			if (flashTimeoutRef.current !== null) {
+				clearTimeout(flashTimeoutRef.current);
+				flashTimeoutRef.current = null;
+			}
+		};
 	}, [run, preset]);
 
 	const currentTask = preset.tasks[run.index];
@@ -104,10 +106,8 @@ export const RunScreen = ({ preset }: RunScreenProps) => {
 	};
 
 	const handleSkip = () => {
-		const nowMs = Date.now();
-		setCompletedElapsedSec((sum) => sum + elapsedSec(run, nowMs));
 		prevRemainingRef.current = null;
-		setRun(skip(run, preset, nowMs));
+		setRun(skip(run, preset, Date.now()));
 	};
 
 	const handleClose = () => {
@@ -119,7 +119,7 @@ export const RunScreen = ({ preset }: RunScreenProps) => {
 		return (
 			<DoneSummary
 				expectedSec={totalPlanSec(preset.tasks)}
-				actualSec={completedElapsedSec + elapsedSec(run, Date.now())}
+				actualSec={run.completedSec}
 			/>
 		);
 	}

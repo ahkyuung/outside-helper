@@ -23,6 +23,7 @@ const isRunState = (value: unknown): value is RunState =>
 	((value as RunState).startedAt === null ||
 		typeof (value as RunState).startedAt === "number") &&
 	typeof (value as RunState).elapsedBeforeSec === "number" &&
+	typeof (value as RunState).completedSec === "number" &&
 	RUN_STATUSES.includes((value as RunState).status);
 
 export const saveRun = (run: RunState): void => {
