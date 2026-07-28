@@ -1,6 +1,6 @@
 "use client";
 
-import { Search, SlidersHorizontal } from "lucide-react";
+import { SlidersHorizontal } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
 	Suspense,
@@ -16,6 +16,7 @@ import { FilterPanel } from "@/components/smoking/FilterPanel";
 import { MapPlaceholder } from "@/components/smoking/MapPlaceholder";
 import { SpotDetailSheet } from "@/components/smoking/SpotDetailSheet";
 import { SpotRow } from "@/components/smoking/SpotRow";
+import { SpotSearch } from "@/components/smoking/SpotSearch";
 import { getStore, type SpotStore } from "@/lib/smoking/store";
 import {
 	type Category,
@@ -196,13 +197,7 @@ const SmokingScreen = () => {
 			) : null}
 
 			<div className="flex items-center gap-2 px-5 pt-3">
-				{/* Display-only — search behavior is wired in Task 2.2. */}
-				<div className="flex h-[38px] flex-1 items-center gap-2 rounded-[10px] bg-fill-tertiary px-3">
-					<Search size={16} strokeWidth={2} className="text-label-secondary" />
-					<span className="text-[16px] text-label-secondary">
-						이름, 주소로 검색
-					</span>
-				</div>
+				<SpotSearch onSelect={setSelectedSpot} />
 				<button
 					type="button"
 					onClick={() => setFilterOpen((open) => !open)}
