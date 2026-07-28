@@ -1,58 +1,32 @@
-import Link from "next/link";
-import { Suspense } from "react";
-import { AuthButton } from "@/components/auth-button";
-import { DeployButton } from "@/components/deploy-button";
-import { EnvVarWarning } from "@/components/env-var-warning";
-import { Hero } from "@/components/hero";
-import { ThemeSwitcher } from "@/components/theme-switcher";
-import { ConnectSupabaseSteps } from "@/components/tutorial/connect-supabase-steps";
-import { SignUpUserSteps } from "@/components/tutorial/sign-up-user-steps";
-import { hasEnvVars } from "@/lib/utils";
+import { AlarmClock } from "lucide-react";
+import { GroupList, GroupRow } from "@/components/shell/GroupList";
+import { TIMER_COLOR } from "@/lib/design-tokens";
 
-export default function Home() {
-	return (
-		<main className="min-h-screen flex flex-col items-center">
-			<div className="flex-1 w-full flex flex-col gap-20 items-center">
-				<nav className="w-full flex justify-center border-b border-b-foreground/10 h-16">
-					<div className="w-full max-w-5xl flex justify-between items-center p-3 px-5 text-sm">
-						<div className="flex gap-5 items-center font-semibold">
-							<Link href={"/"}>Next.js Supabase Starter</Link>
-							<div className="flex items-center gap-2">
-								<DeployButton />
-							</div>
-						</div>
-						{!hasEnvVars ? (
-							<EnvVarWarning />
-						) : (
-							<Suspense>
-								<AuthButton />
-							</Suspense>
-						)}
-					</div>
-				</nav>
-				<div className="flex-1 flex flex-col gap-20 max-w-5xl p-5">
-					<Hero />
-					<main className="flex-1 flex flex-col gap-6 px-4">
-						<h2 className="font-medium text-xl mb-4">Next steps</h2>
-						{hasEnvVars ? <SignUpUserSteps /> : <ConnectSupabaseSteps />}
-					</main>
-				</div>
+/**
+ * Home — design-guidelines.md §5.3, timer-guidelines.md §2. This branch only
+ * wires up the get-ready timer feature, so the home stays minimal: Large
+ * Title + a single-row 모든 기능 list. The location line, search field,
+ * recommendation cards, and other category rows (meet/smoking) belong to
+ * features not built on this branch and are left out rather than stubbed.
+ */
+const Home = () => (
+	<main className="min-h-screen px-5 pt-[58px] pb-10">
+		<h1 className="text-title-lg text-label-primary">밖에서</h1>
 
-				<footer className="w-full flex items-center justify-center border-t mx-auto text-center text-xs gap-8 py-16">
-					<p>
-						Powered by{" "}
-						<a
-							href="https://supabase.com/?utm_source=create-next-app&utm_medium=template&utm_term=nextjs"
-							target="_blank"
-							className="font-bold hover:underline"
-							rel="noreferrer"
-						>
-							Supabase
-						</a>
-					</p>
-					<ThemeSwitcher />
-				</footer>
-			</div>
-		</main>
-	);
-}
+		<section className="mt-6">
+			<h2 className="mb-2 ml-1 text-[13px] font-semibold text-label-secondary">
+				모든 기능
+			</h2>
+			<GroupList>
+				<GroupRow
+					icon={AlarmClock}
+					iconColor={TIMER_COLOR}
+					title="나갈 준비 타이머"
+					href="/timer"
+				/>
+			</GroupList>
+		</section>
+	</main>
+);
+
+export default Home;

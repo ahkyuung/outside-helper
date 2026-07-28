@@ -1,0 +1,43 @@
+import Link from "next/link";
+import { formatPlan, totalPlanSec } from "@/lib/timer/duration";
+import type { Preset } from "@/lib/timer/types";
+
+const MAX_SUMMARY_TASKS = 3;
+
+/** "샤워 · 화장 · 옷입기 외 2" — up to 3 task names, then a "외 n" tail. */
+const summarizeTasks = (preset: Preset): string => {
+	const names = preset.tasks.map((task) => task.name);
+	if (names.length <= MAX_SUMMARY_TASKS) {
+		return names.join(" · ");
+	}
+	const shown = names.slice(0, MAX_SUMMARY_TASKS).join(" · ");
+	return `${shown} 외 ${names.length - MAX_SUMMARY_TASKS}`;
+};
+
+interface PresetCardProps {
+	preset: Preset;
+}
+
+/**
+ * 프리셋 카드 — timer-guidelines.md §3.1. Tapping opens the run screen
+ * (`/timer/[id]/run`, built in Cycle 3). The `…` edit/delete menu is deferred
+ * to Cycle 2 (Task 2.1) — this card is tap-only for now.
+ */
+export const PresetCard = ({ preset }: PresetCardProps) => (
+	<Link
+		href={`/timer/${preset.id}/run`}
+		className="block rounded-card bg-white p-4 active:opacity-80"
+	>
+		<div className="flex items-center justify-between gap-2">
+			<span className="text-[20px] font-semibold tracking-[-0.02em] text-label-primary">
+				{preset.name}
+			</span>
+			<span className="shrink-0 text-[17px] font-semibold text-timer">
+				{formatPlan(totalPlanSec(preset.tasks))}
+			</span>
+		</div>
+		<p className="mt-1 text-[13.5px] text-label-secondary">
+			{summarizeTasks(preset)}
+		</p>
+	</Link>
+);
