@@ -8,14 +8,17 @@ const notWired = (rpcName: string): never => {
 	throw new Error(`TODO: wire Supabase RPC — ${rpcName}`);
 };
 
-/** Supabase-backed SpotStore — stubbed until the kit's RPCs are deployed. */
+/** Supabase-backed SpotStore — stubbed until the kit's RPCs are deployed.
+ * Methods are async (matching `SpotStore`, store.ts) so a real
+ * `await supabase.rpc(...)` body drops in later with no signature change;
+ * for now each just rejects via `notWired`. */
 export const createSupabaseStore = (): SpotStore => ({
 	// TODO: wire Supabase RPC — smoking_areas_nearby
-	nearby: () => notWired("smoking_areas_nearby"),
+	nearby: async () => notWired("smoking_areas_nearby"),
 	// TODO: wire Supabase RPC — smoking_areas_in_bounds
-	inBounds: () => notWired("smoking_areas_in_bounds"),
+	inBounds: async () => notWired("smoking_areas_in_bounds"),
 	// TODO: wire Supabase RPC — smoking_areas_search
-	search: () => notWired("smoking_areas_search"),
+	search: async () => notWired("smoking_areas_search"),
 	// TODO: wire Supabase RPC — smoking_areas_by_region
-	byRegion: () => notWired("smoking_areas_by_region"),
+	byRegion: async () => notWired("smoking_areas_by_region"),
 });

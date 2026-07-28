@@ -122,16 +122,16 @@ const spotE = makeSpot({
 const RAW_SPOTS = [spotB, spotD, spotA, spotE, spotC];
 
 describe("createMockStore.nearby", () => {
-	it("returns only within-radius spots, sorted by distance ascending, with default categories (indoor off)", () => {
+	it("returns only within-radius spots, sorted by distance ascending, with default categories (indoor off)", async () => {
 		const store = createMockStore(RAW_SPOTS);
-		const results = store.nearby(ORIGIN.lat, ORIGIN.lng, 1000);
+		const results = await store.nearby(ORIGIN.lat, ORIGIN.lng, 1000);
 		expect(results.map((spot) => spot.id)).toEqual([spotA.id, spotB.id]);
 		expect(results[0].distanceM).toBeLessThan(results[1].distanceM);
 	});
 
-	it("includes indoor spots when explicitly requested via categories", () => {
+	it("includes indoor spots when explicitly requested via categories", async () => {
 		const store = createMockStore(RAW_SPOTS);
-		const results = store.nearby(ORIGIN.lat, ORIGIN.lng, 1000, [
+		const results = await store.nearby(ORIGIN.lat, ORIGIN.lng, 1000, [
 			"outdoor_designated",
 			"outdoor_booth",
 			"indoor_smoking_room",
@@ -143,17 +143,17 @@ describe("createMockStore.nearby", () => {
 		]);
 	});
 
-	it("is category-filtered", () => {
+	it("is category-filtered", async () => {
 		const store = createMockStore(RAW_SPOTS);
-		const results = store.nearby(ORIGIN.lat, ORIGIN.lng, 1000, [
+		const results = await store.nearby(ORIGIN.lat, ORIGIN.lng, 1000, [
 			"outdoor_booth",
 		]);
 		expect(results.map((spot) => spot.id)).toEqual([spotB.id]);
 	});
 
-	it("excludes spots with no coordinates, even if their category is in range", () => {
+	it("excludes spots with no coordinates, even if their category is in range", async () => {
 		const store = createMockStore(RAW_SPOTS);
-		const results = store.nearby(ORIGIN.lat, ORIGIN.lng, 50_000, [
+		const results = await store.nearby(ORIGIN.lat, ORIGIN.lng, 50_000, [
 			"outdoor_designated",
 			"outdoor_booth",
 			"indoor_smoking_room",
@@ -162,27 +162,94 @@ describe("createMockStore.nearby", () => {
 		expect(results.map((spot) => spot.id)).not.toContain(spotE.id);
 	});
 
-	it("respects the radius", () => {
+	it("respects the radius", async () => {
 		const store = createMockStore(RAW_SPOTS);
-		const results = store.nearby(ORIGIN.lat, ORIGIN.lng, 100);
+		const results = await store.nearby(ORIGIN.lat, ORIGIN.lng, 100);
 		expect(results.map((spot) => spot.id)).toEqual([spotA.id]);
 	});
 });
 
-describe("createMockStore.search", () => {
-	it("matches by name, case-insensitively", () => {
+describe("createMockStore.inBounds", () => {
+	// A tight box around sigungu 1's spots (A/B/C) that excludes D (~11km
+	// north) — E has no coordinates so it's excluded regardless of bounds.
+	const BOUNDS = {
+		minLat: 37.56,
+		maxLat: 37.575,
+		minLng: 126.97,
+		maxLng: 126.985,
+	};
+
+	it("returns only spots within bounds, excluding out-of-bounds and coordless, with default categories (indoor off)", async () => {
 		const store = createMockStore(RAW_SPOTS);
-		const results = store.search("pc");
+		const results = await store.inBounds(BOUNDS);
+		// outdoor_booth (B) sorts before outdoor_designated (A) — same order rule
+		// as the "includes indoor" case below.
+		expect(results.map((spot) => spot.id)).toEqual([spotB.id, spotA.id]);
+	});
+
+	it("includes indoor spots when requested, sorted by category then name (kit smoking_areas_in_bounds order)", async () => {
+		const store = createMockStore(RAW_SPOTS);
+		const results = await store.inBounds(BOUNDS, [
+			"outdoor_designated",
+			"outdoor_booth",
+			"indoor_smoking_room",
+		]);
+		// indoor_smoking_room < outdoor_booth < outdoor_designated (string order).
+		expect(results.map((spot) => spot.id)).toEqual([
+			spotC.id,
+			spotB.id,
+			spotA.id,
+		]);
+	});
+
+	it("sorts by name within the same category", async () => {
+		const spotZulu = makeSpot({
+			id: "SMK-11215-0010",
+			name: "Zulu 흡연구역",
+			category: "outdoor_designated",
+			lat: 37.566,
+			lng: 126.976,
+			geocode_status: "source",
+		});
+		const spotAlpha = makeSpot({
+			id: "SMK-11215-0011",
+			name: "Alpha 흡연구역",
+			category: "outdoor_designated",
+			lat: 37.565,
+			lng: 126.975,
+			geocode_status: "source",
+		});
+		const store = createMockStore([spotZulu, spotAlpha]);
+		const results = await store.inBounds(BOUNDS, ["outdoor_designated"]);
+		expect(results.map((spot) => spot.id)).toEqual([spotAlpha.id, spotZulu.id]);
+	});
+
+	it("excludes spots outside the bounds rectangle", async () => {
+		const store = createMockStore(RAW_SPOTS);
+		const results = await store.inBounds(BOUNDS, [
+			"outdoor_designated",
+			"outdoor_booth",
+			"indoor_smoking_room",
+			"unspecified",
+		]);
+		expect(results.map((spot) => spot.id)).not.toContain(spotD.id);
+	});
+});
+
+describe("createMockStore.search", () => {
+	it("matches by name, case-insensitively", async () => {
+		const store = createMockStore(RAW_SPOTS);
+		const results = await store.search("pc");
 		expect(results.map((spot) => spot.id)).toEqual([spotC.id]);
 	});
 
-	it("matches by address_display", () => {
+	it("matches by address_display", async () => {
 		const store = createMockStore(RAW_SPOTS);
-		const results = store.search("다른로");
+		const results = await store.search("다른로");
 		expect(results.map((spot) => spot.id)).toEqual([spotD.id]);
 	});
 
-	it("caps results at 20", () => {
+	it("caps results at 20", async () => {
 		const manySpots = Array.from({ length: 25 }, (_, i) =>
 			makeSpot({
 				id: `SMK-11215-${String(i).padStart(4, "0")}`,
@@ -193,14 +260,14 @@ describe("createMockStore.search", () => {
 			}),
 		);
 		const store = createMockStore(manySpots);
-		expect(store.search("카페")).toHaveLength(20);
+		expect(await store.search("카페")).toHaveLength(20);
 	});
 });
 
 describe("createMockStore.byRegion", () => {
-	it("lists both sigungu with correct outdoor/indoor counts", () => {
+	it("lists both sigungu with correct outdoor/indoor counts", async () => {
 		const store = createMockStore(RAW_SPOTS);
-		const regions = store.byRegion();
+		const regions = await store.byRegion();
 		expect(regions).toHaveLength(2);
 
 		const gwangjin = regions.find((r) => r.sigunguCode === "11215");

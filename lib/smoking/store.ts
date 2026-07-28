@@ -2,12 +2,15 @@
 // to `getStore()`, never to the bundled JSON or a future Supabase client
 // directly, so the backing implementation can be swapped without touching
 // callers (the Cycle 1 list/search UI). Reproduces the kit's 4 RPCs
-// (sql/002_functions.sql) as pure methods over the mock-geocoded dataset.
+// (sql/002_functions.sql) as async methods over the mock-geocoded dataset.
 //
-// `nearby`/`inBounds`/`search`/`byRegion` are synchronous once a store
-// exists — only obtaining the store is async, since it has to fetch+parse
-// public/data/smoking_areas.json first. `getStore()` caches that fetch in a
-// module-level promise so repeated calls don't re-fetch.
+// Every method is async — not just `getStore()` — even though the mock
+// implementation has no I/O to await. A real Supabase-backed store has to
+// `await supabase.rpc(...)` inside each of these, so keeping the interface
+// sync here would force every call site to change the moment Supabase is
+// wired, defeating the seam's "swap without touching callers" purpose
+// (Cycle 0 review). `getStore()` itself caches its fetch in a module-level
+// promise so repeated calls don't re-fetch.
 
 import { createMockStore } from "./store.mock";
 import type {
@@ -25,13 +28,13 @@ export interface SpotStore {
 		lng: number,
 		radiusM: number,
 		categories?: Category[],
-	): SpotWithDistance[];
+	): Promise<SpotWithDistance[]>;
 	/** Spots inside a map viewport rectangle, with coords only. */
-	inBounds(bounds: Bounds, categories?: Category[]): Spot[];
+	inBounds(bounds: Bounds, categories?: Category[]): Promise<Spot[]>;
 	/** Name/address_display case-insensitive contains match, max 20 results. */
-	search(q: string): Spot[];
+	search(q: string): Promise<Spot[]>;
 	/** Per-시군구 totals — covered-region list + outdoor/indoor counts. */
-	byRegion(): RegionAgg[];
+	byRegion(): Promise<RegionAgg[]>;
 }
 
 const DATA_URL = "/data/smoking_areas.json";
@@ -54,7 +57,7 @@ const loadRawSpots = async (): Promise<Spot[]> => {
  */
 export const getStore = (): Promise<SpotStore> => {
 	if (!cachedStore) {
-		cachedStore = loadRawSpots().then((rawSpots) => createMockStore(rawSpots));
+		cachedStore = (async () => createMockStore(await loadRawSpots()))();
 	}
 	return cachedStore;
 };

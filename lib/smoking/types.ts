@@ -37,7 +37,7 @@ export interface SpotAddress {
 	road: string | null;
 	jibun: string | null;
 	display: string;
-	precision: AddressPrecision | null;
+	precision: AddressPrecision;
 	postcode: string | null;
 }
 
@@ -45,7 +45,7 @@ export interface SpotSource {
 	dataset: string;
 	provider: string;
 	source_id: string;
-	reference_date: string | null;
+	reference_date: string;
 }
 
 export interface MergedFromEntry {
