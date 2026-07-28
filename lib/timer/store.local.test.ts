@@ -51,3 +51,17 @@ it("get(unknown) returns null", () => {
 	const store = createLocalStore(createMockStorage());
 	expect(store.get("no-such-id")).toBeNull();
 });
+
+it("falls back to an empty list when stored data isn't Preset[]-shaped (hand-edited/corrupt)", () => {
+	const storage = createMockStorage();
+	// "getready.presets" is the documented storage key (store.local.ts,
+	// getready-timer-design plan §7) — written directly here to simulate
+	// data that didn't come through the store's own create/update.
+	storage.setItem(
+		"getready.presets",
+		JSON.stringify([{ note: "not a preset" }, "also not a preset"]),
+	);
+	const store = createLocalStore(storage);
+	expect(store.list()).toEqual([]);
+	expect(store.get("anything")).toBeNull();
+});

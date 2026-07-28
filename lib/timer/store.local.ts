@@ -1,5 +1,5 @@
 import type { PresetStore } from "./store";
-import type { Preset } from "./types";
+import type { Preset, TaskItem } from "./types";
 
 const STORAGE_KEY = "getready.presets";
 
@@ -11,13 +11,37 @@ interface KeyValueStorage {
 	removeItem(key: string): void;
 }
 
+const isTaskItem = (value: unknown): value is TaskItem =>
+	typeof value === "object" &&
+	value !== null &&
+	typeof (value as TaskItem).id === "string" &&
+	typeof (value as TaskItem).name === "string" &&
+	typeof (value as TaskItem).durationSec === "number";
+
+const isPreset = (value: unknown): value is Preset =>
+	typeof value === "object" &&
+	value !== null &&
+	typeof (value as Preset).id === "string" &&
+	typeof (value as Preset).name === "string" &&
+	typeof (value as Preset).createdAt === "string" &&
+	Array.isArray((value as Preset).tasks) &&
+	(value as Preset).tasks.every(isTaskItem);
+
+/**
+ * Reads + parses the stored JSON, falling back to `[]` if it's missing,
+ * invalid JSON, or doesn't shape-check as `Preset[]` — e.g. hand-edited or
+ * corrupted localStorage. Without this guard a malformed entry would flow
+ * straight into the editor/run screen instead of failing safely (Cycle 0
+ * review note, folded in here).
+ */
 const readAll = (storage: KeyValueStorage): Preset[] => {
 	const raw = storage.getItem(STORAGE_KEY);
 	if (!raw) {
 		return [];
 	}
 	try {
-		return JSON.parse(raw) as Preset[];
+		const parsed: unknown = JSON.parse(raw);
+		return Array.isArray(parsed) && parsed.every(isPreset) ? parsed : [];
 	} catch {
 		return [];
 	}

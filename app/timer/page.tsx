@@ -23,6 +23,10 @@ const TimerListPage = () => {
 		setPresets(getStore().list());
 	}, []);
 
+	const handleDeleted = (id: string) => {
+		setPresets((prev) => prev?.filter((preset) => preset.id !== id) ?? prev);
+	};
+
 	return (
 		<main className="min-h-screen pb-28">
 			<BlurNav title="나갈 준비" back={{ href: "/", label: "홈" }} />
@@ -33,7 +37,11 @@ const TimerListPage = () => {
 					</p>
 				) : (
 					presets.map((preset) => (
-						<PresetCard key={preset.id} preset={preset} />
+						<PresetCard
+							key={preset.id}
+							preset={preset}
+							onDeleted={handleDeleted}
+						/>
 					))
 				)}
 			</div>

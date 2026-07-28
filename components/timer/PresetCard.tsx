@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { formatPlan, totalPlanSec } from "@/lib/timer/duration";
 import type { Preset } from "@/lib/timer/types";
+import { PresetCardMenu } from "./PresetCardMenu";
 
 const MAX_SUMMARY_TASKS = 3;
 
@@ -16,28 +17,37 @@ const summarizeTasks = (preset: Preset): string => {
 
 interface PresetCardProps {
 	preset: Preset;
+	onDeleted: (id: string) => void;
 }
 
 /**
- * 프리셋 카드 — timer-guidelines.md §3.1. Tapping opens the run screen
- * (`/timer/[id]/run`, built in Cycle 3). The `…` edit/delete menu is deferred
- * to Cycle 2 (Task 2.1) — this card is tap-only for now.
+ * 프리셋 카드 — timer-guidelines.md §3.1. Tapping the name/time/summary area
+ * opens the run screen (`/timer/[id]/run`, built in Cycle 3). The `…` menu
+ * (`PresetCardMenu`) is a sibling `<div>`, not nested inside the `<Link>` —
+ * a `<button>` can't legally live inside an `<a>`, and it's absolutely
+ * positioned over the card's top-right corner so it still reads as part of
+ * the same card visually.
  */
-export const PresetCard = ({ preset }: PresetCardProps) => (
-	<Link
-		href={`/timer/${preset.id}/run`}
-		className="block rounded-card bg-white p-4 active:opacity-80"
-	>
-		<div className="flex items-center justify-between gap-2">
-			<span className="text-[20px] font-semibold tracking-[-0.02em] text-label-primary">
-				{preset.name}
-			</span>
-			<span className="shrink-0 text-[17px] font-semibold text-timer">
-				{formatPlan(totalPlanSec(preset.tasks))}
-			</span>
+export const PresetCard = ({ preset, onDeleted }: PresetCardProps) => (
+	<div className="relative rounded-card bg-white p-4">
+		<Link
+			href={`/timer/${preset.id}/run`}
+			className="block pr-8 active:opacity-80"
+		>
+			<div className="flex items-center justify-between gap-2">
+				<span className="truncate text-[20px] font-semibold tracking-[-0.02em] text-label-primary">
+					{preset.name}
+				</span>
+				<span className="shrink-0 text-[17px] font-semibold text-timer">
+					{formatPlan(totalPlanSec(preset.tasks))}
+				</span>
+			</div>
+			<p className="mt-1 text-[13.5px] text-label-secondary">
+				{summarizeTasks(preset)}
+			</p>
+		</Link>
+		<div className="absolute right-2 top-2">
+			<PresetCardMenu preset={preset} onDeleted={onDeleted} />
 		</div>
-		<p className="mt-1 text-[13.5px] text-label-secondary">
-			{summarizeTasks(preset)}
-		</p>
-	</Link>
+	</div>
 );
