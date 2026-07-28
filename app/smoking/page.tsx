@@ -110,6 +110,12 @@ const SmokingScreen = () => {
 	// inside SpotDetailSheet's own effect) would only ever see the blurred
 	// result, `<body>`.
 	const triggerRef = useRef<HTMLElement | null>(null);
+	// Fallback focus target for the search-result-trigger case: selecting a
+	// result clears SpotSearch's `results` in the same commit that opens the
+	// sheet, unmounting the result row — by close time `triggerRef.current`
+	// is a detached node that silently no-ops `.focus()`. The search input
+	// itself stays mounted throughout, so it's the fallback landing spot.
+	const searchInputRef = useRef<HTMLInputElement>(null);
 
 	// Origin resolution: current position if granted, silent 서울시청
 	// fallback otherwise (kit SPEC §3-1) — runs once on mount.
@@ -194,8 +200,19 @@ const SmokingScreen = () => {
 	// then `selectedSpot === null` means the list wrapper is no longer
 	// `inert`, so the trigger can actually receive focus again.
 	useEffect(() => {
-		if (selectedSpot === null) {
-			triggerRef.current?.focus();
+		if (selectedSpot !== null) {
+			return;
+		}
+		const trigger = triggerRef.current;
+		if (trigger === null) {
+			return; // no sheet has been opened this session — nothing to restore
+		}
+		if (trigger.isConnected) {
+			trigger.focus();
+		} else {
+			// The trigger was a search-result row, which SpotSearch unmounts as
+			// part of selecting it (see `searchInputRef`'s comment above).
+			searchInputRef.current?.focus();
 		}
 	}, [selectedSpot]);
 
@@ -227,7 +244,7 @@ const SmokingScreen = () => {
 				) : null}
 
 				<div className="flex items-center gap-2 px-5 pt-3">
-					<SpotSearch onSelect={handleSelectSpot} />
+					<SpotSearch ref={searchInputRef} onSelect={handleSelectSpot} />
 					<button
 						type="button"
 						onClick={() => setFilterOpen((open) => !open)}

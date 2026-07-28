@@ -33,3 +33,27 @@ test("searching shows matching results after the debounce, and selecting one ope
 	await expect(sheet).toBeVisible();
 	await expect(sheet).toContainText(firstResultName ?? "");
 });
+
+test("closing a sheet opened from a search result returns focus to the search input", async ({
+	page,
+}) => {
+	await page.goto("/smoking");
+
+	const searchInput = page.getByPlaceholder("이름, 주소로 검색");
+	await searchInput.fill(QUERY);
+
+	const results = page.getByTestId("search-result-row");
+	await expect(results.first()).toBeVisible();
+	// Selecting a result unmounts the results dropdown (and the clicked row
+	// with it) in the same commit that opens the sheet — app/smoking/page.tsx
+	// can't restore focus to a since-removed row, so it falls back to this
+	// still-mounted search input instead.
+	await results.first().click();
+
+	const sheet = page.getByTestId("spot-detail-sheet");
+	await expect(sheet).toBeVisible();
+
+	await page.keyboard.press("Escape");
+	await expect(sheet).not.toBeVisible();
+	await expect(searchInput).toBeFocused();
+});

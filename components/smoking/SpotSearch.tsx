@@ -1,12 +1,21 @@
 "use client";
 
 import { Search } from "lucide-react";
+import type { Ref } from "react";
 import { useEffect, useId, useRef, useState } from "react";
 import { getStore } from "@/lib/smoking/store";
 import { CATEGORY_LABEL, type Spot } from "@/lib/smoking/types";
 
 interface SpotSearchProps {
 	onSelect: (spot: Spot) => void;
+	/** Exposes the search `<input>` itself (React 19 ref-as-prop — no
+	 * `forwardRef` needed) so the caller (app/smoking/page.tsx) has a stable,
+	 * always-mounted focus target to fall back to when a search-result row
+	 * was the sheet's trigger: selecting a result clears `results` in the
+	 * same commit, unmounting that row, so restoring focus to it on close
+	 * isn't possible — the input is the natural "you were searching"
+	 * landing spot instead. */
+	ref?: Ref<HTMLInputElement>;
 }
 
 const DEBOUNCE_MS = 300;
@@ -18,7 +27,7 @@ const DEBOUNCE_MS = 300;
  * the spot to the caller, which opens the same `SpotDetailSheet` a row tap
  * would.
  */
-export const SpotSearch = ({ onSelect }: SpotSearchProps) => {
+export const SpotSearch = ({ onSelect, ref }: SpotSearchProps) => {
 	const [query, setQuery] = useState("");
 	const [results, setResults] = useState<Spot[] | null>(null);
 	const [searchError, setSearchError] = useState(false);
@@ -80,6 +89,7 @@ export const SpotSearch = ({ onSelect }: SpotSearchProps) => {
 					className="shrink-0 text-label-secondary"
 				/>
 				<input
+					ref={ref}
 					type="text"
 					value={query}
 					onChange={(event) => setQuery(event.target.value)}

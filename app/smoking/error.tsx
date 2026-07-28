@@ -1,5 +1,7 @@
 "use client";
 
+import { useEffect } from "react";
+
 interface SmokingErrorProps {
 	error: Error & { digest?: string };
 	reset: () => void;
@@ -17,20 +19,28 @@ interface SmokingErrorProps {
  * in page.tsx, CoverageBanner) rather than introducing new copy/visual
  * conventions.
  */
-const SmokingError = ({ reset }: SmokingErrorProps) => (
-	<main className="flex min-h-screen flex-col items-center justify-center gap-3 px-8 text-center">
-		<p className="text-[15.5px] text-label-secondary">문제가 발생했어요.</p>
-		<p className="text-[13px] text-label-tertiary">
-			잠시 후 다시 시도해 주세요.
-		</p>
-		<button
-			type="button"
-			onClick={reset}
-			className="mt-3 rounded-btn bg-blue-wash px-4 py-2 text-[15px] font-medium text-tint-blue active:opacity-70"
-		>
-			다시 시도
-		</button>
-	</main>
-);
+const SmokingError = ({ error, reset }: SmokingErrorProps) => {
+	// No error-reporting service wired up yet (mock-now feature) — logging is
+	// the only observability this boundary can offer for now.
+	useEffect(() => {
+		console.error(error);
+	}, [error]);
+
+	return (
+		<main className="flex min-h-screen flex-col items-center justify-center gap-3 px-8 text-center">
+			<p className="text-[15.5px] text-label-secondary">문제가 발생했어요.</p>
+			<p className="text-[13px] text-label-tertiary">
+				잠시 후 다시 시도해 주세요.
+			</p>
+			<button
+				type="button"
+				onClick={reset}
+				className="mt-3 rounded-btn bg-blue-wash px-4 py-2 text-[15px] font-medium text-tint-blue active:opacity-70"
+			>
+				다시 시도
+			</button>
+		</main>
+	);
+};
 
 export default SmokingError;
