@@ -57,6 +57,35 @@ test("run screen counts down, goes overtime, advances, and completes", async ({
 	await expect(page.getByText("준비 완료")).toBeVisible();
 });
 
+test("skipping right at the overtime crossing leaves no stuck flash overlay", async ({
+	page,
+}) => {
+	await createTestPreset(page);
+
+	await page.clock.install();
+	await page.clock.pauseAt(new Date());
+
+	await page.getByText("테스트").click();
+	await expect(page).toHaveURL(/\/timer\/[^/]+\/run$/);
+
+	await page.getByRole("button", { name: "시작" }).click();
+
+	// Two 30s hops land exactly on the 60s task boundary (both grid-aligned
+	// to the 250ms tick), so the running→overtime crossing tick — which
+	// turns the flash on and schedules its own +400ms "turn back off"
+	// timeout — is the last thing this fastForward processes. That 400ms
+	// timeout's target is past this call's target, so it's still pending:
+	// the flash is on, and stays on, until something else clears it.
+	await page.clock.fastForward("00:30");
+	await page.clock.fastForward("00:30");
+	await expect(page.getByTestId("flash-overlay")).toHaveCount(1);
+
+	// 넘어가기 within that pending 400ms window — before the timeout would
+	// have cleared it on its own — must still turn the overlay off itself.
+	await page.getByRole("button", { name: "넘어가기" }).click();
+	await expect(page.getByTestId("flash-overlay")).toHaveCount(0);
+});
+
 test("opening the run screen for an unknown preset id shows not-found", async ({
 	page,
 }) => {

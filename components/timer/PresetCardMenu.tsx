@@ -8,6 +8,7 @@ import {
 	DropdownMenuItem,
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { clearRun, loadRun } from "@/lib/timer/runStorage";
 import { getStore } from "@/lib/timer/store";
 import type { Preset } from "@/lib/timer/types";
 
@@ -39,6 +40,12 @@ export const PresetCardMenu = ({ preset, onDeleted }: PresetCardMenuProps) => (
 			<DropdownMenuItem
 				onSelect={() => {
 					getStore().remove(preset.id);
+					// A saved run pointing at the just-deleted preset would
+					// otherwise resurrect on `/timer/[id]/run` (or crash it)
+					// next time a run is loaded — drop it along with the preset.
+					if (loadRun()?.presetId === preset.id) {
+						clearRun();
+					}
 					onDeleted(preset.id);
 				}}
 				className="text-red"

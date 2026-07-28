@@ -102,11 +102,21 @@ export const RunScreen = ({ preset }: RunScreenProps) => {
 	};
 
 	const handlePause = () => {
+		if (flashTimeoutRef.current !== null) {
+			clearTimeout(flashTimeoutRef.current);
+			flashTimeoutRef.current = null;
+		}
+		setIsFlashing(false);
 		setRun(pause(run, Date.now()));
 	};
 
 	const handleSkip = () => {
 		prevRemainingRef.current = null;
+		if (flashTimeoutRef.current !== null) {
+			clearTimeout(flashTimeoutRef.current);
+			flashTimeoutRef.current = null;
+		}
+		setIsFlashing(false);
 		setRun(skip(run, preset, Date.now()));
 	};
 
@@ -129,6 +139,7 @@ export const RunScreen = ({ preset }: RunScreenProps) => {
 			{isFlashing ? (
 				<div
 					aria-hidden
+					data-testid="flash-overlay"
 					className="pointer-events-none fixed inset-0 z-50 bg-red/25"
 				/>
 			) : null}
