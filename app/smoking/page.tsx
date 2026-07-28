@@ -2,7 +2,14 @@
 
 import { Search, SlidersHorizontal } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useMemo, useState } from "react";
+import {
+	Suspense,
+	useCallback,
+	useEffect,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
 import { BlurNav } from "@/components/shell/BlurNav";
 import { CoverageBanner } from "@/components/smoking/CoverageBanner";
 import { FilterPanel } from "@/components/smoking/FilterPanel";
@@ -33,9 +40,19 @@ const SEOUL_CITY_HALL = { lat: 37.5665, lng: 126.978 };
  */
 const RADIUS_LADDER_M = [1000, 3000, 10000, 30000, 100000];
 
+/** Hard cap on rendered rows. A far-off origin widening all the way to the
+ * 100km tier could otherwise dump a large fraction of the whole dataset
+ * into one unpaginated list — nearest-first order is kept, just truncated. */
+const NEARBY_MAX = 50;
+
 const DEFAULT_TOGGLED_CATEGORIES = DEFAULT_CATEGORIES.filter((category) =>
 	FILTERABLE_CATEGORIES.includes(category),
 );
+
+/** Every category, indoor included — used only to answer "is there
+ * anything here at all" for `CoverageBanner`, independent of the user's
+ * active filter (see the coverage-vs-filter split in the load effect). */
+const ALL_CATEGORIES: Category[] = [...FILTERABLE_CATEGORIES, "unspecified"];
 
 const nearbyWidening = async (
 	store: SpotStore,
@@ -71,8 +88,17 @@ const SmokingScreen = () => {
 		null,
 	);
 	const [spots, setSpots] = useState<SpotWithDistance[] | null>(null);
+	const [hasNearbyCoverage, setHasNearbyCoverage] = useState<boolean | null>(
+		null,
+	);
 	const [regionCount, setRegionCount] = useState<number | null>(null);
+	const [loadError, setLoadError] = useState(false);
 	const [filterOpen, setFilterOpen] = useState(false);
+	// Guards against an older, slow load "winning" over a newer one (e.g. the
+	// filter changes again, or retry is pressed, before the previous load
+	// resolves) — the previous run's callback recognizes it's stale and
+	// skips setState instead of racing.
+	const latestRequestRef = useRef(0);
 
 	// Origin resolution: current position if granted, silent 서울시청
 	// fallback otherwise (kit SPEC §3-1) — runs once on mount.
@@ -91,41 +117,66 @@ const SmokingScreen = () => {
 		);
 	}, []);
 
+	// `catParam === null` (no ?cat= at all) means "use the defaults"; an
+	// explicit `?cat=` with an empty value means the user turned every
+	// toggle off, which must round-trip as "nothing selected" rather than
+	// silently falling back to the defaults — a bare `catParam ? ... :
+	// DEFAULT` would treat `""` as falsy and do exactly that, discarding an
+	// explicit all-off choice on reload/share.
 	const catParam = searchParams.get(CAT_PARAM);
-	const toggledCategories = useMemo<Category[]>(
-		() =>
-			catParam
-				? FILTERABLE_CATEGORIES.filter((category) =>
-						catParam.split(",").includes(category),
-					)
-				: DEFAULT_TOGGLED_CATEGORIES,
-		[catParam],
-	);
+	const toggledCategories = useMemo<Category[]>(() => {
+		if (catParam === null) {
+			return DEFAULT_TOGGLED_CATEGORIES;
+		}
+		const selected = catParam.split(",");
+		return FILTERABLE_CATEGORIES.filter((category) =>
+			selected.includes(category),
+		);
+	}, [catParam]);
 
 	// Spots + coverage load once the origin is known, or whenever the filter
-	// selection changes. `getStore()`/its methods are async and fetch
-	// `/data/smoking_areas.json` client-side — never called during render.
-	useEffect(() => {
+	// selection changes (and again on retry, after a failure). `getStore()`/
+	// its methods are async and fetch `/data/smoking_areas.json`
+	// client-side — never called during render.
+	//
+	// Runs two independent nearby searches: one under the active filter
+	// (the rendered list) and one under every category, indoor included
+	// (`hasNearbyCoverage`, driving CoverageBanner). Keeping them independent
+	// means narrowing the filter down to e.g. "indoor only" and finding
+	// nothing can't make CoverageBanner claim a coverage gap that isn't
+	// real — that's a genuinely different situation from "this area just
+	// has no data at all", and the two must not be conflated into the same
+	// signal.
+	const loadSpots = useCallback(async () => {
 		if (!origin) {
 			return;
 		}
-		let cancelled = false;
-		(async () => {
+		const requestId = latestRequestRef.current + 1;
+		latestRequestRef.current = requestId;
+		setLoadError(false);
+		try {
 			const store = await getStore();
-			const [nearbySpots, regions] = await Promise.all([
+			const [filteredResult, allCategoriesResult, regions] = await Promise.all([
 				nearbyWidening(store, origin, [...toggledCategories, "unspecified"]),
+				nearbyWidening(store, origin, ALL_CATEGORIES),
 				store.byRegion(),
 			]);
-			if (cancelled) {
-				return;
+			if (latestRequestRef.current !== requestId) {
+				return; // superseded by a newer load
 			}
-			setSpots(nearbySpots);
+			setSpots(filteredResult.slice(0, NEARBY_MAX));
+			setHasNearbyCoverage(allCategoriesResult.length > 0);
 			setRegionCount(regions.length);
-		})();
-		return () => {
-			cancelled = true;
-		};
+		} catch {
+			if (latestRequestRef.current === requestId) {
+				setLoadError(true);
+			}
+		}
 	}, [origin, toggledCategories]);
+
+	useEffect(() => {
+		loadSpots();
+	}, [loadSpots]);
 
 	const handleCategoriesChange = (next: Category[]) => {
 		const params = new URLSearchParams(searchParams.toString());
@@ -137,7 +188,7 @@ const SmokingScreen = () => {
 		<main className="min-h-screen pb-10">
 			<BlurNav title="흡연구역" back={{ href: "/", label: "홈" }} />
 
-			{spots !== null && spots.length === 0 && regionCount !== null ? (
+			{!loadError && hasNearbyCoverage === false && regionCount !== null ? (
 				<CoverageBanner regionCount={regionCount} />
 			) : null}
 
@@ -171,15 +222,36 @@ const SmokingScreen = () => {
 			</div>
 
 			<div className="mt-1 px-5">
-				{spots === null ? null : spots.length === 0 ? (
+				{loadError ? (
 					<div className="mt-8 text-center">
 						<p className="text-[15.5px] text-label-secondary">
-							주변 1km 안에 등록된 흡연구역이 없어요.
+							데이터를 불러오지 못했어요.
 						</p>
 						<p className="mt-1 text-[13px] text-label-tertiary">
-							이 지역은 아직 데이터가 없을 수 있습니다.
+							잠시 후 다시 시도해 주세요.
 						</p>
+						<button
+							type="button"
+							onClick={loadSpots}
+							className="mt-3 rounded-btn bg-blue-wash px-4 py-2 text-[15px] font-medium text-tint-blue active:opacity-70"
+						>
+							다시 시도
+						</button>
 					</div>
+				) : spots === null ? null : spots.length === 0 ? (
+					// hasNearbyCoverage is guaranteed true here whenever the area
+					// genuinely has no data — that case renders CoverageBanner
+					// above instead (never both at once, see its condition).
+					hasNearbyCoverage ? (
+						<div className="mt-8 text-center">
+							<p className="text-[15.5px] text-label-secondary">
+								주변 1km 안에 등록된 흡연구역이 없어요.
+							</p>
+							<p className="mt-1 text-[13px] text-label-tertiary">
+								이 지역은 아직 데이터가 없을 수 있습니다.
+							</p>
+						</div>
+					) : null
 				) : (
 					spots.map((spot) => <SpotRow key={spot.id} spot={spot} />)
 				)}
