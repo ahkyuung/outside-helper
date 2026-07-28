@@ -11,3 +11,7 @@ export const MEET_COLOR = "#5856D6";
 
 // tailwind.config.ts `timer` — timer-guidelines.md §1 category color.
 export const TIMER_COLOR = "#AF52DE";
+
+// smoking category color — smoking-guidelines.md §1: reuses the shared
+// tint/blue token as-is (not a new hue) as the 흡연구역 category color.
+export const SMOKING_COLOR = "#007AFF";

@@ -120,3 +120,15 @@ export const CATEGORY_LABEL: Record<Category, string> = {
 	indoor_smoking_room: "실내 흡연실",
 	unspecified: "흡연구역",
 };
+
+/**
+ * The 3 categories `FilterPanel` renders a toggle for, in display order —
+ * design/smoking-guidelines.md §3.2. `unspecified` has no toggle (kit
+ * SPEC §2: 5 records, no UI control, always queried) so it's deliberately
+ * excluded here.
+ */
+export const FILTERABLE_CATEGORIES: Category[] = [
+	"outdoor_designated",
+	"outdoor_booth",
+	"indoor_smoking_room",
+];
