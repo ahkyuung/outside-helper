@@ -190,71 +190,80 @@ const SmokingScreen = () => {
 
 	return (
 		<main className="min-h-screen pb-10">
-			<BlurNav title="흡연구역" back={{ href: "/", label: "홈" }} />
+			{/* Everything the sheet sits *over* lives in this wrapper, not
+			    `<main>` itself — `SpotDetailSheet` renders as `<main>`'s last
+			    child, so making `<main>` inert would disable the sheet too.
+			    Marking just this wrapper `inert` while the sheet is open removes
+			    it from the tab order and the accessibility tree, so Tab/Shift+Tab
+			    can't leave the sheet and assistive tech doesn't see stale
+			    background content underneath it. */}
+			<div inert={selectedSpot !== null}>
+				<BlurNav title="흡연구역" back={{ href: "/", label: "홈" }} />
 
-			{!loadError && hasNearbyCoverage === false && regionCount !== null ? (
-				<CoverageBanner regionCount={regionCount} />
-			) : null}
+				{!loadError && hasNearbyCoverage === false && regionCount !== null ? (
+					<CoverageBanner regionCount={regionCount} />
+				) : null}
 
-			<div className="flex items-center gap-2 px-5 pt-3">
-				<SpotSearch onSelect={setSelectedSpot} />
-				<button
-					type="button"
-					onClick={() => setFilterOpen((open) => !open)}
-					className="flex h-[38px] shrink-0 items-center gap-1 rounded-[10px] bg-fill-tertiary px-3 text-[15px] font-medium text-label-primary active:opacity-70"
-				>
-					<SlidersHorizontal size={16} strokeWidth={2} />
-					필터
-				</button>
-			</div>
+				<div className="flex items-center gap-2 px-5 pt-3">
+					<SpotSearch onSelect={setSelectedSpot} />
+					<button
+						type="button"
+						onClick={() => setFilterOpen((open) => !open)}
+						className="flex h-[38px] shrink-0 items-center gap-1 rounded-[10px] bg-fill-tertiary px-3 text-[15px] font-medium text-label-primary active:opacity-70"
+					>
+						<SlidersHorizontal size={16} strokeWidth={2} />
+						필터
+					</button>
+				</div>
 
-			{filterOpen ? (
-				<FilterPanel
-					categories={toggledCategories}
-					onChange={handleCategoriesChange}
-				/>
-			) : null}
+				{filterOpen ? (
+					<FilterPanel
+						categories={toggledCategories}
+						onChange={handleCategoriesChange}
+					/>
+				) : null}
 
-			<div className="px-5 pt-3">
-				<MapPlaceholder />
-			</div>
+				<div className="px-5 pt-3">
+					<MapPlaceholder />
+				</div>
 
-			<div className="mt-1 px-5">
-				{loadError ? (
-					<div className="mt-8 text-center">
-						<p className="text-[15.5px] text-label-secondary">
-							데이터를 불러오지 못했어요.
-						</p>
-						<p className="mt-1 text-[13px] text-label-tertiary">
-							잠시 후 다시 시도해 주세요.
-						</p>
-						<button
-							type="button"
-							onClick={loadSpots}
-							className="mt-3 rounded-btn bg-blue-wash px-4 py-2 text-[15px] font-medium text-tint-blue active:opacity-70"
-						>
-							다시 시도
-						</button>
-					</div>
-				) : spots === null ? null : spots.length === 0 ? (
-					// hasNearbyCoverage is guaranteed true here whenever the area
-					// genuinely has no data — that case renders CoverageBanner
-					// above instead (never both at once, see its condition).
-					hasNearbyCoverage ? (
+				<div className="mt-1 px-5">
+					{loadError ? (
 						<div className="mt-8 text-center">
 							<p className="text-[15.5px] text-label-secondary">
-								주변 1km 안에 등록된 흡연구역이 없어요.
+								데이터를 불러오지 못했어요.
 							</p>
 							<p className="mt-1 text-[13px] text-label-tertiary">
-								이 지역은 아직 데이터가 없을 수 있습니다.
+								잠시 후 다시 시도해 주세요.
 							</p>
+							<button
+								type="button"
+								onClick={loadSpots}
+								className="mt-3 rounded-btn bg-blue-wash px-4 py-2 text-[15px] font-medium text-tint-blue active:opacity-70"
+							>
+								다시 시도
+							</button>
 						</div>
-					) : null
-				) : (
-					spots.map((spot) => (
-						<SpotRow key={spot.id} spot={spot} onSelect={setSelectedSpot} />
-					))
-				)}
+					) : spots === null ? null : spots.length === 0 ? (
+						// hasNearbyCoverage is guaranteed true here whenever the area
+						// genuinely has no data — that case renders CoverageBanner
+						// above instead (never both at once, see its condition).
+						hasNearbyCoverage ? (
+							<div className="mt-8 text-center">
+								<p className="text-[15.5px] text-label-secondary">
+									주변 1km 안에 등록된 흡연구역이 없어요.
+								</p>
+								<p className="mt-1 text-[13px] text-label-tertiary">
+									이 지역은 아직 데이터가 없을 수 있습니다.
+								</p>
+							</div>
+						) : null
+					) : (
+						spots.map((spot) => (
+							<SpotRow key={spot.id} spot={spot} onSelect={setSelectedSpot} />
+						))
+					)}
+				</div>
 			</div>
 
 			<SpotDetailSheet

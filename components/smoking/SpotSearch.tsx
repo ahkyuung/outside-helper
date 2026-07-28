@@ -1,7 +1,7 @@
 "use client";
 
 import { Search } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { getStore } from "@/lib/smoking/store";
 import { CATEGORY_LABEL, type Spot } from "@/lib/smoking/types";
 
@@ -26,6 +26,12 @@ export const SpotSearch = ({ onSelect }: SpotSearchProps) => {
 	// resolves first — the same pattern loadSpots uses in app/smoking/page.tsx.
 	const latestRequestRef = useRef(0);
 	const containerRef = useRef<HTMLDivElement>(null);
+	const resultsId = useId();
+	// The dropdown (results, empty-state, or error) is showing whenever any
+	// of the three render below — drives the input's aria-expanded so a
+	// screen-reader user is told results appeared, even though full
+	// listbox arrow-key navigation isn't wired up (see the //TODO below).
+	const dropdownVisible = searchError || results !== null;
 
 	useEffect(() => {
 		const trimmed = query.trim();
@@ -90,12 +96,18 @@ export const SpotSearch = ({ onSelect }: SpotSearchProps) => {
 					}}
 					placeholder="이름, 주소로 검색"
 					aria-label="이름, 주소로 검색"
+					role="combobox"
+					aria-haspopup="listbox"
+					aria-expanded={dropdownVisible}
+					aria-controls={resultsId}
 					className="w-full bg-transparent text-[16px] text-label-primary outline-none placeholder:text-label-secondary"
 				/>
 			</div>
 			{searchError ? (
 				<div
+					id={resultsId}
 					data-testid="search-results"
+					role="listbox"
 					className="absolute inset-x-0 top-[calc(100%+6px)] z-20 rounded-card bg-white shadow-[0_4px_20px_rgba(0,0,0,.12)]"
 				>
 					<p className="px-4 py-3 text-[14px] text-label-secondary">
@@ -104,7 +116,10 @@ export const SpotSearch = ({ onSelect }: SpotSearchProps) => {
 				</div>
 			) : results ? (
 				<div
+					id={resultsId}
 					data-testid="search-results"
+					role="listbox"
+					aria-label="검색 결과"
 					className="absolute inset-x-0 top-[calc(100%+6px)] z-20 max-h-[320px] overflow-y-auto rounded-card bg-white shadow-[0_4px_20px_rgba(0,0,0,.12)]"
 				>
 					{results.length === 0 ? (
@@ -112,10 +127,15 @@ export const SpotSearch = ({ onSelect }: SpotSearchProps) => {
 							검색 결과가 없습니다.
 						</p>
 					) : (
+						// TODO: arrow-key navigation between options (ArrowUp/Down to
+						// move, Enter to select) isn't wired up — out of scope for now,
+						// but a real listbox eventually needs it for keyboard-only use.
 						results.map((spot) => (
 							<button
 								key={spot.id}
 								type="button"
+								role="option"
+								aria-selected="false"
 								data-testid="search-result-row"
 								onClick={() => handleSelect(spot)}
 								className="flex w-full flex-col gap-0.5 border-b border-separator px-4 py-2.5 text-left last:border-b-0 active:opacity-70"

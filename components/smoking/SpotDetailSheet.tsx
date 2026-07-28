@@ -44,10 +44,20 @@ const isStaleReference = (referenceDateIso: string): boolean => {
 	return referenceDateIso <= toIsoDateString(cutoff);
 };
 
+/** A `Spot` known to have coordinates — narrowed by `hasCoords` below.
+ * Mirrors `store.mock.ts`'s `GeocodedSpot`: `buildNaverAppUrl`/
+ * `buildWebFallbackUrl` only ever run under that guard, so requiring
+ * non-null `lat`/`lng` here makes the invariant compiler-enforced instead
+ * of just "true by construction". */
+type GeocodedSpot = Spot & { lat: number; lng: number };
+
+const hasCoords = (spot: Spot): spot is GeocodedSpot =>
+	spot.lat !== null && spot.lng !== null;
+
 /** kit SPEC §3-2 "길찾기 버튼" — built by hand (not URLSearchParams) so the
  * query string matches the spec's exact shape, including `encodeURIComponent`
  * for `dname` rather than form-encoding. */
-const buildNaverAppUrl = (spot: Spot): string =>
+const buildNaverAppUrl = (spot: GeocodedSpot): string =>
 	`nmap://route/walk?dlat=${spot.lat}&dlng=${spot.lng}&dname=${encodeURIComponent(spot.name)}&appname=outside-helper`;
 
 /**
@@ -56,7 +66,7 @@ const buildNaverAppUrl = (spot: Spot): string =>
  * 네이버 지도's web directions URL, which isn't a stable public format —
  * good enough for a fallback that only fires when the native app is absent.
  */
-const buildWebFallbackUrl = (spot: Spot): string =>
+const buildWebFallbackUrl = (spot: GeocodedSpot): string =>
 	`https://www.google.com/maps/dir/?api=1&destination=${spot.lat},${spot.lng}&travelmode=walking`;
 
 /**
@@ -75,21 +85,41 @@ export const SpotDetailSheet = ({ spot, onClose }: SpotDetailSheetProps) => {
 	const [copied, setCopied] = useState(false);
 	const closeButtonRef = useRef<HTMLButtonElement>(null);
 	const isMountedRef = useRef(true);
+	const onCloseRef = useRef(onClose);
 
-	// Focuses the sheet on open and restores focus to whatever opened it
-	// (row/search-result) on close, and flags the instance as unmounted so a
-	// pending "app didn't open" redirect (handleDirectionsClick below) never
-	// fires after the sheet itself is gone. This instance only ever renders
-	// with a spot once — see the keying note above — so gating on `spot`
-	// makes this effectively a mount/unmount effect.
+	// Keeps onCloseRef current without putting `onClose` in the mount
+	// effect's dependency array below — that effect must run once per spot
+	// (see the keying note above), not on every parent re-render, which
+	// would otherwise happen since the parent passes a fresh inline
+	// `onClose` closure each render.
+	useEffect(() => {
+		onCloseRef.current = onClose;
+	});
+
+	// Focuses the sheet on open, restores focus to whatever opened it (row/
+	// search-result tap) on close, closes on Escape, and flags the instance
+	// as unmounted so pending timers below (the directions-fallback redirect,
+	// the copy-feedback reset) never fire after the sheet itself is gone.
+	// This instance only ever renders with a spot once — see the keying note
+	// above — so gating on `spot` makes this effectively a mount/unmount
+	// effect, run once, not on every render.
 	useEffect(() => {
 		if (!spot) {
 			return;
 		}
 		const previouslyFocused = document.activeElement as HTMLElement | null;
 		closeButtonRef.current?.focus();
+
+		const handleKeyDown = (event: KeyboardEvent) => {
+			if (event.key === "Escape") {
+				onCloseRef.current();
+			}
+		};
+		document.addEventListener("keydown", handleKeyDown);
+
 		return () => {
 			isMountedRef.current = false;
+			document.removeEventListener("keydown", handleKeyDown);
 			previouslyFocused?.focus?.();
 		};
 	}, [spot]);
@@ -98,7 +128,6 @@ export const SpotDetailSheet = ({ spot, onClose }: SpotDetailSheetProps) => {
 		return null;
 	}
 
-	const hasCoords = spot.lat !== null && spot.lng !== null;
 	const metaLine = [
 		CATEGORY_LABEL[spot.category],
 		spot.area_sqm !== null ? `${spot.area_sqm}㎡` : null,
@@ -121,23 +150,32 @@ export const SpotDetailSheet = ({ spot, onClose }: SpotDetailSheetProps) => {
 			// silently didn't happen isn't destructive to anything.
 		}
 		setCopied(true);
-		window.setTimeout(() => setCopied(false), COPY_FEEDBACK_MS);
+		window.setTimeout(() => {
+			if (isMountedRef.current) {
+				setCopied(false);
+			}
+		}, COPY_FEEDBACK_MS);
 	};
 
-	const handleDirectionsClick = (_event: MouseEvent<HTMLAnchorElement>) => {
-		// The nmap:// href fires immediately. If 네이버 지도 isn't installed,
-		// the browser silently no-ops and the tab stays foregrounded — after
-		// a grace period, redirect to the web fallback. If the app *did* open,
-		// the tab is backgrounded (`document.hidden`) and this is a no-op.
-		window.setTimeout(() => {
-			if (!isMountedRef.current) {
-				return; // sheet was closed/replaced before the grace period elapsed
-			}
-			if (!document.hidden) {
-				window.location.href = buildWebFallbackUrl(spot);
-			}
-		}, APP_HANDOFF_GRACE_MS);
-	};
+	/** Only ever called with a coordinate-bearing spot — the anchor that uses
+	 * this is gated on `hasCoords(spot)` below, which narrows `spot` to
+	 * `GeocodedSpot` in that branch. */
+	const handleDirectionsClick =
+		(geocodedSpot: GeocodedSpot) => (_event: MouseEvent<HTMLAnchorElement>) => {
+			// The nmap:// href fires immediately. If 네이버 지도 isn't installed,
+			// the browser silently no-ops and the tab stays foregrounded — after
+			// a grace period, redirect to the web fallback. If the app *did*
+			// open, the tab is backgrounded (`document.hidden`) and this is a
+			// no-op.
+			window.setTimeout(() => {
+				if (!isMountedRef.current) {
+					return; // sheet was closed/replaced before the grace period elapsed
+				}
+				if (!document.hidden) {
+					window.location.href = buildWebFallbackUrl(geocodedSpot);
+				}
+			}, APP_HANDOFF_GRACE_MS);
+		};
 
 	return (
 		<>
@@ -227,10 +265,10 @@ export const SpotDetailSheet = ({ spot, onClose }: SpotDetailSheetProps) => {
 					</p>
 				) : null}
 
-				{hasCoords ? (
+				{hasCoords(spot) ? (
 					<a
 						href={buildNaverAppUrl(spot)}
-						onClick={handleDirectionsClick}
+						onClick={handleDirectionsClick(spot)}
 						className="mt-5 flex h-[50px] w-full items-center justify-center gap-2 rounded-btn bg-tint-blue text-[17px] font-semibold text-white active:opacity-80"
 					>
 						<Navigation size={18} strokeWidth={1.8} />

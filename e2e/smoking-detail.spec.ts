@@ -58,3 +58,14 @@ test("a spot with a source_reference_date 2+ years old shows the 기준일 warni
 		sheet.getByText("2022년 기준 정보입니다. 현재는 운영하지 않을 수 있어요."),
 	).toBeVisible();
 });
+
+test("pressing Escape closes the sheet", async ({ page }) => {
+	await page.goto("/smoking");
+	await page.getByTestId("spot-row").first().click();
+
+	const sheet = page.getByTestId("spot-detail-sheet");
+	await expect(sheet).toBeVisible();
+
+	await page.keyboard.press("Escape");
+	await expect(sheet).not.toBeVisible();
+});
