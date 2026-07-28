@@ -28,7 +28,7 @@ export const PresetCardMenu = ({ preset, onDeleted }: PresetCardMenuProps) => (
 	<DropdownMenu>
 		<DropdownMenuTrigger
 			aria-label={`${preset.name} 메뉴`}
-			className="flex h-10 w-10 items-center justify-center rounded-full text-label-tertiary active:opacity-60"
+			className="flex h-11 w-11 items-center justify-center rounded-full text-label-tertiary active:opacity-60"
 		>
 			<MoreHorizontal size={20} strokeWidth={1.8} />
 		</DropdownMenuTrigger>

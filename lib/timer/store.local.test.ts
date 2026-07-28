@@ -52,16 +52,34 @@ it("get(unknown) returns null", () => {
 	expect(store.get("no-such-id")).toBeNull();
 });
 
-it("falls back to an empty list when stored data isn't Preset[]-shaped (hand-edited/corrupt)", () => {
+it("falls back to an empty list when stored data isn't even an array (hand-edited/corrupt)", () => {
 	const storage = createMockStorage();
 	// "getready.presets" is the documented storage key (store.local.ts,
 	// getready-timer-design plan §7) — written directly here to simulate
 	// data that didn't come through the store's own create/update.
-	storage.setItem(
-		"getready.presets",
-		JSON.stringify([{ note: "not a preset" }, "also not a preset"]),
-	);
+	storage.setItem("getready.presets", JSON.stringify({ not: "an array" }));
 	const store = createLocalStore(storage);
 	expect(store.list()).toEqual([]);
 	expect(store.get("anything")).toBeNull();
+});
+
+it("drops only the corrupt entries from a mixed good+bad stored array", () => {
+	const storage = createMockStorage();
+	const validPreset = {
+		id: "good-1",
+		name: "기본 나갈준비",
+		tasks: [{ id: "t1", name: "샤워", durationSec: 1200 }],
+		createdAt: "2026-01-01T00:00:00.000Z",
+	};
+	storage.setItem(
+		"getready.presets",
+		JSON.stringify([
+			{ note: "not a preset" },
+			validPreset,
+			"also not a preset",
+		]),
+	);
+	const store = createLocalStore(storage);
+	expect(store.list()).toEqual([validPreset]);
+	expect(store.get("good-1")).toEqual(validPreset);
 });

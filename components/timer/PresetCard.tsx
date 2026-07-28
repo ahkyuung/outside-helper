@@ -32,7 +32,7 @@ export const PresetCard = ({ preset, onDeleted }: PresetCardProps) => (
 	<div className="relative rounded-card bg-white p-4">
 		<Link
 			href={`/timer/${preset.id}/run`}
-			className="block pr-8 active:opacity-80"
+			className="block pr-9 active:opacity-80"
 		>
 			<div className="flex items-center justify-between gap-2">
 				<span className="truncate text-[20px] font-semibold tracking-[-0.02em] text-label-primary">
@@ -46,7 +46,7 @@ export const PresetCard = ({ preset, onDeleted }: PresetCardProps) => (
 				{summarizeTasks(preset)}
 			</p>
 		</Link>
-		<div className="absolute right-2 top-2">
+		<div className="absolute right-1 top-1">
 			<PresetCardMenu preset={preset} onDeleted={onDeleted} />
 		</div>
 	</div>

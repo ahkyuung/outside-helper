@@ -28,11 +28,13 @@ const isPreset = (value: unknown): value is Preset =>
 	(value as Preset).tasks.every(isTaskItem);
 
 /**
- * Reads + parses the stored JSON, falling back to `[]` if it's missing,
- * invalid JSON, or doesn't shape-check as `Preset[]` — e.g. hand-edited or
- * corrupted localStorage. Without this guard a malformed entry would flow
- * straight into the editor/run screen instead of failing safely (Cycle 0
- * review note, folded in here).
+ * Reads + parses the stored JSON, dropping anything that doesn't shape-check
+ * as a `Preset` — e.g. a hand-edited or corrupted localStorage entry — and
+ * falling back to `[]` entirely if the JSON is missing, invalid, or not even
+ * an array. Filtering per-entry (rather than discarding the whole list on
+ * one bad entry) means a single corrupt preset only loses itself, not every
+ * other valid preset the user has saved (Cycle 0 review note, folded in
+ * here).
  */
 const readAll = (storage: KeyValueStorage): Preset[] => {
 	const raw = storage.getItem(STORAGE_KEY);
@@ -41,7 +43,7 @@ const readAll = (storage: KeyValueStorage): Preset[] => {
 	}
 	try {
 		const parsed: unknown = JSON.parse(raw);
-		return Array.isArray(parsed) && parsed.every(isPreset) ? parsed : [];
+		return Array.isArray(parsed) ? parsed.filter(isPreset) : [];
 	} catch {
 		return [];
 	}

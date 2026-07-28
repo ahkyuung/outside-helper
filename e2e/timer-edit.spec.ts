@@ -31,3 +31,13 @@ test("create a preset with three steps, then delete it from the list", async ({
 	await expect(page.getByText("기본 나갈준비")).toHaveCount(0);
 	await expect(page.getByText(/아직 프리셋이 없습니다/)).toBeVisible();
 });
+
+test("editing an unknown preset id shows the not-found page", async ({
+	page,
+}) => {
+	await page.goto("/timer/does-not-exist/edit");
+
+	await expect(page.getByText("프리셋을 찾을 수 없습니다")).toBeVisible();
+	await page.getByRole("link", { name: "목록으로" }).click();
+	await expect(page).toHaveURL(/\/timer$/);
+});

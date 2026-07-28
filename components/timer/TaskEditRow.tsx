@@ -44,13 +44,13 @@ export const TaskEditRow = ({
 
 	return (
 		<div className="flex items-center gap-2 rounded-card bg-white p-3">
-			<div className="flex flex-col">
+			<div className="flex flex-col gap-1">
 				<button
 					type="button"
 					aria-label={`${position}번째 단계 위로 이동`}
 					onClick={onMoveUp}
 					disabled={index === 0}
-					className="text-label-tertiary active:opacity-60 disabled:opacity-30"
+					className="flex h-11 w-11 items-center justify-center text-label-tertiary active:opacity-60 disabled:opacity-30"
 				>
 					<ChevronUp size={16} strokeWidth={1.8} />
 				</button>
@@ -59,7 +59,7 @@ export const TaskEditRow = ({
 					aria-label={`${position}번째 단계 아래로 이동`}
 					onClick={onMoveDown}
 					disabled={index === total - 1}
-					className="text-label-tertiary active:opacity-60 disabled:opacity-30"
+					className="flex h-11 w-11 items-center justify-center text-label-tertiary active:opacity-60 disabled:opacity-30"
 				>
 					<ChevronDown size={16} strokeWidth={1.8} />
 				</button>
@@ -91,7 +91,7 @@ export const TaskEditRow = ({
 				type="button"
 				aria-label={`${position}번째 단계 삭제`}
 				onClick={onDelete}
-				className="text-label-tertiary active:opacity-60"
+				className="flex h-11 w-11 items-center justify-center text-label-tertiary active:opacity-60"
 			>
 				<X size={18} strokeWidth={1.8} />
 			</button>
