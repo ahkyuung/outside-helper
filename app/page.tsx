@@ -1,4 +1,11 @@
-import { AlarmClock, Cigarette, Clock, Crosshair, MapPin, Search } from "lucide-react";
+import {
+	AlarmClock,
+	Cigarette,
+	Clock,
+	Crosshair,
+	MapPin,
+	Search,
+} from "lucide-react";
 import { GroupList, GroupRow } from "@/components/shell/GroupList";
 import { MEET_COLOR, SMOKING_COLOR, TIMER_COLOR } from "@/lib/design-tokens";
 
