@@ -1,0 +1,133 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { type KakaoMaps, loadKakaoMaps } from "@/lib/kakao-map";
+import type { Spot, SpotWithDistance } from "@/lib/smoking/types";
+import { MapPlaceholder } from "./MapPlaceholder";
+
+interface SmokingMapProps {
+	center: { lat: number; lng: number };
+	spots: SpotWithDistance[];
+	onSelectSpot: (spot: Spot) => void;
+}
+
+/**
+ * Kakao map of nearby 흡연구역 — replaces MapPlaceholder once the Kakao Maps
+ * SDK is wired. Renders one marker per spot; tapping a marker shows a small
+ * name tooltip, and tapping the tooltip opens the full detail sheet.
+ *
+ * Falls back to the honest MapPlaceholder when NEXT_PUBLIC_KAKAO_JS_KEY isn't
+ * set (local dev / E2E have no JS key), so those paths keep working unchanged.
+ * The env var is inlined at build time, so this branch is decided per-build.
+ */
+export const SmokingMap = (props: SmokingMapProps) => {
+	if (!process.env.NEXT_PUBLIC_KAKAO_JS_KEY) {
+		return <MapPlaceholder />;
+	}
+	return <KakaoMap {...props} />;
+};
+
+const MAP_LEVEL = 5; // Kakao zoom: lower = closer; 5 ≈ neighborhood scale.
+
+const KakaoMap = ({ center, spots, onSelectSpot }: SmokingMapProps) => {
+	const containerRef = useRef<HTMLDivElement>(null);
+	const mapRef = useRef<KakaoMaps | null>(null);
+	const mapsRef = useRef<KakaoMaps | null>(null);
+	const overlaysRef = useRef<KakaoMaps[]>([]);
+	// Keep the latest onSelectSpot without making it a marker-effect dependency —
+	// the page recreates the handler each render, and rebuilding every marker on
+	// each render would drop any open tooltip and thrash the map.
+	const onSelectRef = useRef(onSelectSpot);
+	onSelectRef.current = onSelectSpot;
+	const [failed, setFailed] = useState(false);
+
+	// Initialise the map once.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: init once; the recenter effect below handles center changes, so init must not re-run on them.
+	useEffect(() => {
+		let cancelled = false;
+		loadKakaoMaps()
+			.then((maps) => {
+				if (cancelled || !containerRef.current) {
+					return;
+				}
+				mapsRef.current = maps;
+				mapRef.current = new maps.Map(containerRef.current, {
+					center: new maps.LatLng(center.lat, center.lng),
+					level: MAP_LEVEL,
+				});
+			})
+			.catch(() => setFailed(true));
+		return () => {
+			cancelled = true;
+		};
+	}, []);
+
+	// Recenter when the origin resolves/changes (geolocation arrives after mount).
+	useEffect(() => {
+		const maps = mapsRef.current;
+		if (maps && mapRef.current) {
+			mapRef.current.setCenter(new maps.LatLng(center.lat, center.lng));
+		}
+	}, [center.lat, center.lng]);
+
+	// (Re)draw markers + tooltips whenever the spot set changes.
+	useEffect(() => {
+		const maps = mapsRef.current;
+		const map = mapRef.current;
+		if (!maps || !map) {
+			return;
+		}
+		for (const overlay of overlaysRef.current) {
+			overlay.setMap(null);
+		}
+		overlaysRef.current = [];
+		let openTooltip: KakaoMaps | null = null;
+
+		for (const spot of spots) {
+			if (spot.lat == null || spot.lng == null) {
+				continue;
+			}
+			const position = new maps.LatLng(spot.lat, spot.lng);
+			const marker = new maps.Marker({ position, map });
+
+			const bubble = document.createElement("div");
+			bubble.textContent = spot.name;
+			bubble.style.cssText =
+				"transform:translateY(-6px);max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:#fff;color:#1c1c1e;font-size:12.5px;font-weight:600;padding:5px 9px;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,.18);border:1px solid rgba(0,0,0,.06);cursor:pointer;";
+			bubble.addEventListener("click", () => onSelectRef.current(spot));
+			const tooltip = new maps.CustomOverlay({
+				position,
+				content: bubble,
+				yAnchor: 1.35,
+				clickable: true,
+			});
+
+			maps.event.addListener(marker, "click", () => {
+				if (openTooltip) {
+					openTooltip.setMap(null);
+				}
+				tooltip.setMap(map);
+				openTooltip = tooltip;
+			});
+
+			overlaysRef.current.push(marker, tooltip);
+		}
+
+		return () => {
+			for (const overlay of overlaysRef.current) {
+				overlay.setMap(null);
+			}
+			overlaysRef.current = [];
+		};
+	}, [spots]);
+
+	if (failed) {
+		return <MapPlaceholder />;
+	}
+	return (
+		<div
+			ref={containerRef}
+			className="h-60 w-full overflow-hidden rounded-card bg-fill-tertiary"
+		/>
+	);
+};

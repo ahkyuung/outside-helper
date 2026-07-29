@@ -13,7 +13,7 @@ import {
 import { BlurNav } from "@/components/shell/BlurNav";
 import { CoverageBanner } from "@/components/smoking/CoverageBanner";
 import { FilterPanel } from "@/components/smoking/FilterPanel";
-import { MapPlaceholder } from "@/components/smoking/MapPlaceholder";
+import { SmokingMap } from "@/components/smoking/SmokingMap";
 import { SpotDetailSheet } from "@/components/smoking/SpotDetailSheet";
 import { SpotRow } from "@/components/smoking/SpotRow";
 import { SpotSearch } from "@/components/smoking/SpotSearch";
@@ -263,7 +263,11 @@ const SmokingScreen = () => {
 				) : null}
 
 				<div className="px-5 pt-3">
-					<MapPlaceholder />
+					<SmokingMap
+						center={origin ?? SEOUL_CITY_HALL}
+						spots={spots ?? []}
+						onSelectSpot={handleSelectSpot}
+					/>
 				</div>
 
 				<div className="mt-1 px-5">

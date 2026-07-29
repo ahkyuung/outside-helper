@@ -22,5 +22,16 @@ export default defineConfig({
 		url: BASE_URL,
 		reuseExistingServer: !process.env.CI,
 		timeout: 120_000,
+		// E2E runs against the deterministic bundled mock data, not live
+		// Supabase, so fixtures can be pinned (e.g. 군위군청's 2022 reference
+		// date, exact result counts). Blanking these overrides .env.local —
+		// @next/env won't replace an already-set process.env var — forcing
+		// getStore()/getRepo()/getSession() and the Kakao map onto their
+		// mock/placeholder fallbacks. Real integration is verified separately.
+		env: {
+			NEXT_PUBLIC_SUPABASE_URL: "",
+			NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "",
+			NEXT_PUBLIC_KAKAO_JS_KEY: "",
+		},
 	},
 });
