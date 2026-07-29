@@ -89,16 +89,21 @@ const mockNearestStation = (lat: number, lng: number): StationResult => {
 
 const KAKAO_ADDRESS_SEARCH_URL =
 	"https://dapi.kakao.com/v2/local/search/address.json";
+const KAKAO_KEYWORD_SEARCH_URL =
+	"https://dapi.kakao.com/v2/local/search/keyword.json";
 const KAKAO_CATEGORY_SEARCH_URL =
 	"https://dapi.kakao.com/v2/local/search/category.json";
 const SUBWAY_STATION_CATEGORY_CODE = "SW8";
 
-// TODO: real Kakao REST wiring (user, tomorrow) — verify response shape
-// against the live Kakao Local API once KAKAO_REST_API_KEY is set. Key is
-// server-only; never expose it to the client.
-const geocodeViaKakao = async (address: string): Promise<GeoPoint | null> => {
-	const url = new URL(KAKAO_ADDRESS_SEARCH_URL);
-	url.searchParams.set("query", address);
+// Runs one Kakao Local search endpoint (address.json / keyword.json — both
+// return documents with x=lng, y=lat) and returns the first hit's coords.
+// KAKAO_REST_API_KEY is server-only; never expose it to the client.
+const firstKakaoPoint = async (
+	baseUrl: string,
+	query: string,
+): Promise<GeoPoint | null> => {
+	const url = new URL(baseUrl);
+	url.searchParams.set("query", query);
 	const res = await fetch(url, {
 		headers: { Authorization: `KakaoAK ${process.env.KAKAO_REST_API_KEY}` },
 	});
@@ -107,11 +112,15 @@ const geocodeViaKakao = async (address: string): Promise<GeoPoint | null> => {
 	}
 	const data = await res.json();
 	const first = data.documents?.[0];
-	if (!first) {
-		return null;
-	}
-	return { lat: Number(first.y), lng: Number(first.x) };
+	return first ? { lat: Number(first.y), lng: Number(first.x) } : null;
 };
+
+// Address match first (precise for real road/jibun addresses); fall back to
+// keyword/place search so landmarks and place names ("강남역", "스타벅스 …",
+// "용산구청") resolve too.
+const geocodeViaKakao = async (address: string): Promise<GeoPoint | null> =>
+	(await firstKakaoPoint(KAKAO_ADDRESS_SEARCH_URL, address)) ??
+	(await firstKakaoPoint(KAKAO_KEYWORD_SEARCH_URL, address));
 
 // TODO: real Kakao REST wiring (user, tomorrow) — verify response shape
 // against the live Kakao Local API once KAKAO_REST_API_KEY is set.

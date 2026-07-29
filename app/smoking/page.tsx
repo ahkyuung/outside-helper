@@ -33,14 +33,14 @@ const CAT_PARAM = "cat";
 const SEOUL_CITY_HALL = { lat: 37.5665, lng: 126.978 };
 
 /**
- * Nearby search shows everything within 5km of the origin (product decision:
- * "5km까지 보여줘"), widening past that only when 5km turns up nothing
+ * Nearby search shows everything within 2km of the origin (product decision:
+ * "2km 반경으로만"), widening past that only when 2km turns up nothing
  * (sparse/rural areas) so the list/map are never needlessly empty — still
  * nearest-first, capped at NEARBY_MAX. The mock dataset's synthetic
  * coordinates (lib/smoking/geocode.ts, used in dev/E2E) rely on the wider
  * tiers to surface anything at all.
  */
-const RADIUS_LADDER_M = [5000, 10000, 30000, 100000];
+const RADIUS_LADDER_M = [2000, 5000, 10000, 30000, 100000];
 
 /** Hard cap on rendered rows. A far-off origin widening all the way to the
  * 100km tier could otherwise dump a large fraction of the whole dataset
