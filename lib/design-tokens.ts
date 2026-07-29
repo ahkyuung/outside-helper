@@ -1,7 +1,7 @@
 // Category/state colors that need a raw hex value (not a Tailwind class) —
 // e.g. IconChip's `color` prop, which sets an inline backgroundColor.
 // This is the single source of truth: tailwind.config.ts imports these
-// constants for its `gray`/`meet` theme colors instead of duplicating hex.
+// constants for its `gray`/`meet`/`timer` theme colors instead of duplicating hex.
 
 // tailwind.config.ts `gray` — design-guidelines.md §1, "준비 중 기능 아이콘".
 export const DISABLED_ICON_COLOR = "#8E8E93";
