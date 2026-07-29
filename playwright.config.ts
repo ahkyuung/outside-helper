@@ -8,6 +8,10 @@ export default defineConfig({
 	forbidOnly: !!process.env.CI,
 	retries: process.env.CI ? 2 : 0,
 	reporter: "list",
+	// Dev-server on-demand compilation: the first hit to a route/server action
+	// compiles it, which can exceed the 5s default on a cold server now that the
+	// app carries three features. 20s gives cold first-compiles headroom.
+	expect: { timeout: 20_000 },
 	use: {
 		baseURL: BASE_URL,
 		trace: "on-first-retry",
