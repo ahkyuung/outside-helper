@@ -1,13 +1,16 @@
 import type { EmailOtpType } from "@supabase/supabase-js";
 import { redirect } from "next/navigation";
 import type { NextRequest } from "next/server";
+import { sameOriginPath } from "@/lib/safe-redirect";
 import { createClient } from "@/lib/supabase/server";
 
 export async function GET(request: NextRequest) {
 	const { searchParams } = new URL(request.url);
 	const token_hash = searchParams.get("token_hash");
 	const type = searchParams.get("type") as EmailOtpType | null;
-	const next = searchParams.get("next") ?? "/";
+	// Constrain `next` to a same-origin path — guards this token_hash route
+	// against the same open-redirect that /auth/callback avoids.
+	const next = sameOriginPath(searchParams.get("next"));
 
 	if (token_hash && type) {
 		const supabase = await createClient();

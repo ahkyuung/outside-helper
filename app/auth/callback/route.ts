@@ -1,4 +1,5 @@
 import { type NextRequest, NextResponse } from "next/server";
+import { sameOriginPath } from "@/lib/safe-redirect";
 import { createClient } from "@/lib/supabase/server";
 
 /**
@@ -10,9 +11,9 @@ import { createClient } from "@/lib/supabase/server";
 export async function GET(request: NextRequest) {
 	const { searchParams, origin } = new URL(request.url);
 	const code = searchParams.get("code");
-	// Only allow local redirects — never bounce to an attacker-supplied host.
-	const nextParam = searchParams.get("next");
-	const next = nextParam?.startsWith("/") ? nextParam : "/";
+	// Constrain `next` to a same-origin path — never bounce to an
+	// attacker-supplied host (absolute or protocol-relative).
+	const next = sameOriginPath(searchParams.get("next"));
 
 	if (!code) {
 		return NextResponse.redirect(

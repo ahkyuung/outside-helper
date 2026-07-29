@@ -9,12 +9,13 @@ export interface Session {
 /**
  * Room-creator session lookup.
  *
- * Gated on SUPABASE_SERVICE_ROLE_KEY — the SAME signal `getRepo()` uses — so
- * meet flips auth and storage over together:
- *  - No service_role  → mock session (fixed user), pairs with the mock repo.
+ * Gated on the SAME signal `getRepo()` uses — both NEXT_PUBLIC_SUPABASE_URL
+ * and SUPABASE_SERVICE_ROLE_KEY present — so meet flips auth and storage over
+ * together, and never half-connects:
+ *  - Either key missing → mock session (fixed user), pairs with the mock repo.
  *    Meet works end-to-end locally/in E2E without any auth provider, even when
- *    NEXT_PUBLIC_SUPABASE_URL is already set for the public 흡연구역 feature.
- *  - service_role set  → real Supabase Auth. The creator signs in via magic
+ *    NEXT_PUBLIC_SUPABASE_URL alone is set for the public 흡연구역 feature.
+ *  - Both present       → real Supabase Auth. The creator signs in via magic
  *    link (components/magic-link-form.tsx); their auth user id owns the room.
  *
  * E2E_LOGGED_OUT forces the logged-out path so Playwright can exercise the
@@ -24,7 +25,10 @@ export const getSession = async (): Promise<Session | null> => {
 	if (process.env.E2E_LOGGED_OUT) {
 		return null;
 	}
-	if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
+	if (
+		!process.env.SUPABASE_SERVICE_ROLE_KEY ||
+		!process.env.NEXT_PUBLIC_SUPABASE_URL
+	) {
 		return { userId: "mock-user" };
 	}
 	const supabase = await createClient();

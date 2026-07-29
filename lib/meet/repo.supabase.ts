@@ -18,6 +18,10 @@ import type { Availability, Participant, Room } from "./types";
 // the local *Row interfaces at the mapper boundary instead of the client
 // generics. TODO (user): `supabase gen types typescript --linked > lib/database.types.ts`
 // and pass `<Database>` here for end-to-end type safety.
+//
+// Safe to cache at module scope: this is a stateless service_role client with
+// no per-request cookies, unlike lib/supabase/server.ts's cookie-bound client
+// (which must be re-created per request — do not copy this caching there).
 let cached: SupabaseClient | null = null;
 
 const admin = (): SupabaseClient => {
@@ -183,15 +187,22 @@ export const supabaseRepo: Repo = {
 		const client = admin();
 		// Replace = clear this participant's slots, then insert the new set.
 		// Two statements (PostgREST has no multi-statement tx); a participant
-		// only ever edits their own row, so the small race window is harmless.
+		// only ever edits their own row, so the small concurrent-write window
+		// is harmless.
 		const { error: delError } = await client
 			.from("availabilities")
 			.delete()
 			.eq("participant_id", participantId);
 		if (delError) throw delError;
-		if (isos.length === 0) return;
+		// Dedupe before insert: saveAvailability is a directly-callable Server
+		// Action and availabilityIsosSchema doesn't dedupe, so a payload with a
+		// repeated iso would violate unique(participant_id, slot_start) — and
+		// that insert aborts AFTER the delete above, wiping the participant's
+		// availability entirely. Collapsing duplicates closes that lost-write path.
+		const unique = [...new Set(isos)];
+		if (unique.length === 0) return;
 		const { error: insError } = await client.from("availabilities").insert(
-			isos.map((iso) => ({
+			unique.map((iso) => ({
 				participant_id: participantId,
 				room_id: roomId,
 				slot_start: iso,

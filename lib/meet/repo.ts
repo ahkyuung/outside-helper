@@ -28,15 +28,16 @@ export interface Repo {
 }
 
 /**
- * Selects the data-access implementation: mock (in-memory) unless the real
- * repo's actual dependency — the service_role key — is configured.
- * TODO: NEXT_PUBLIC_SUPABASE_URL is intentionally NOT the gate here — it's
- * the same var the auth template sets to wire Supabase Auth, so keying off
- * it would flip every repo call over to the unwired supabaseRepo the moment
- * auth is configured, before repo.supabase.ts is implemented (user,
- * tomorrow). SUPABASE_SERVICE_ROLE_KEY is server-only and is what
- * repo.supabase.ts actually needs, so it's the right signal for "the real
- * repo is ready."
+ * Selects the data-access implementation: the real Supabase repo only when
+ * BOTH of its dependencies are present, otherwise the in-memory mock.
+ * repo.supabase.ts posts to NEXT_PUBLIC_SUPABASE_URL using the server-only
+ * SUPABASE_SERVICE_ROLE_KEY, so it needs both — gating on service_role alone
+ * would, on a half-configured deploy (service_role set, public URL not yet),
+ * construct a client with an undefined URL and crash at request time instead
+ * of falling back to mock. lib/auth.ts's getSession() uses the identical gate
+ * so auth and storage always flip together.
  */
 export const getRepo = (): Repo =>
-	process.env.SUPABASE_SERVICE_ROLE_KEY ? supabaseRepo : mockRepo;
+	process.env.SUPABASE_SERVICE_ROLE_KEY && process.env.NEXT_PUBLIC_SUPABASE_URL
+		? supabaseRepo
+		: mockRepo;
