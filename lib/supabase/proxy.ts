@@ -44,16 +44,25 @@ export async function updateSession(request: NextRequest) {
 
 	// IMPORTANT: If you remove getClaims() and you use server-side rendering
 	// with the Supabase client, your users may be randomly logged out.
+	// Refresh the auth session (rotates the token cookie) on every request —
+	// this must run for all paths so logged-in creators don't get randomly
+	// logged out. Do NOT gate this behind route checks.
 	const { data } = await supabase.auth.getClaims();
 	const user = data?.claims;
 
-	if (
-		request.nextUrl.pathname !== "/" &&
-		!user &&
-		!request.nextUrl.pathname.startsWith("/login") &&
-		!request.nextUrl.pathname.startsWith("/auth")
-	) {
-		// no user, potentially respond by redirecting the user to the login page
+	// This app is public-first: 흡연구역·나갈 준비 타이머, and 약속 참가자
+	// (invite-link join, no login) are all reachable without auth. Only routes
+	// listed here require a signed-in user. The template's original behavior —
+	// redirect everything except "/", "/login", "/auth/*" to login — would
+	// auth-wall the public features, so we invert it to an allowlist of
+	// protected prefixes. Add the meet-creator routes (e.g. "/meet/new") here
+	// when the meet feature is wired to Supabase Auth.
+	const PROTECTED_PREFIXES: string[] = [];
+	const needsAuth = PROTECTED_PREFIXES.some((prefix) =>
+		request.nextUrl.pathname.startsWith(prefix),
+	);
+
+	if (needsAuth && !user) {
 		const url = request.nextUrl.clone();
 		url.pathname = "/auth/login";
 		return NextResponse.redirect(url);
