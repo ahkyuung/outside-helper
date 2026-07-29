@@ -1,59 +1,57 @@
 "use client";
 
-import { Search } from "lucide-react";
+import { MapPin, Search } from "lucide-react";
 import type { Ref } from "react";
 import { useEffect, useId, useRef, useState } from "react";
+import { geocodeAddress } from "@/app/smoking/actions";
 import { getStore } from "@/lib/smoking/store";
 import { CATEGORY_LABEL, type Spot } from "@/lib/smoking/types";
 
 interface SpotSearchProps {
 	onSelect: (spot: Spot) => void;
-	/** Exposes the search `<input>` itself (React 19 ref-as-prop — no
-	 * `forwardRef` needed) so the caller (app/smoking/page.tsx) has a stable,
-	 * always-mounted focus target to fall back to when a search-result row
-	 * was the sheet's trigger: selecting a result clears `results` in the
-	 * same commit, unmounting that row, so restoring focus to it on close
-	 * isn't possible — the input is the natural "you were searching"
-	 * landing spot instead. */
+	/** Move the nearby-search origin to a geocoded address the user typed —
+	 * "treat this address as my location and show 5km around it". */
+	onRelocate: (coords: { lat: number; lng: number }) => void;
+	/** Exposes the search `<input>` (React 19 ref-as-prop) so the caller has a
+	 * stable, always-mounted focus target to fall back to when a search-result
+	 * row that opened the sheet gets unmounted on selection. */
 	ref?: Ref<HTMLInputElement>;
 }
 
 const DEBOUNCE_MS = 300;
 
 /**
- * Search field over `SpotStore.search` — smoking-guidelines.md §3.6 / kit
- * SPEC §3-4. Debounces 300ms after the last keystroke, then queries the
- * store (max 20 results per the store's own cap); selecting a result hands
- * the spot to the caller, which opens the same `SpotDetailSheet` a row tap
- * would.
+ * Search field for the 흡연구역 screen. Two things a query can do:
+ *  - jump to a matching spot in the dataset (`store.search`) → opens its sheet;
+ *  - be read as an address (top "…주변 보기" option) → geocodes it and moves the
+ *    nearby-search origin there (onRelocate).
+ * Debounces the spot search 300ms; the relocate option fires on tap.
  */
-export const SpotSearch = ({ onSelect, ref }: SpotSearchProps) => {
+export const SpotSearch = ({ onSelect, onRelocate, ref }: SpotSearchProps) => {
 	const [query, setQuery] = useState("");
 	const [results, setResults] = useState<Spot[] | null>(null);
 	const [searchError, setSearchError] = useState(false);
-	// Guards against a slower, older search "winning" over a newer one that
-	// resolves first — the same pattern loadSpots uses in app/smoking/page.tsx.
+	const [open, setOpen] = useState(false);
+	const [relocating, setRelocating] = useState(false);
+	const [relocateError, setRelocateError] = useState(false);
+	// Guards against a slower, older search "winning" over a newer one.
 	const latestRequestRef = useRef(0);
 	const containerRef = useRef<HTMLDivElement>(null);
 	const resultsId = useId();
-	// `role="listbox"` (and the combobox's `aria-expanded`) only ever applies
-	// to the actual options case below — a container whose only child is a
-	// `<p>` (the error/empty-results messages) has no `option` descendants,
-	// which is invalid listbox markup. Those two states render as a plain
-	// `role="status"` message instead, announced via the live region rather
-	// than the listbox/aria-expanded pairing.
-	const hasResultOptions = results !== null && results.length > 0;
+
+	const trimmed = query.trim();
 
 	useEffect(() => {
-		const trimmed = query.trim();
-		// Clear immediately (not just after the debounce resolves) so a new
-		// keystroke never briefly shows the *previous* query's results while
-		// the new one is still debouncing/fetching.
+		// Clear immediately so a new keystroke never flashes the previous query's
+		// results while the new one debounces.
 		setResults(null);
 		setSearchError(false);
+		setRelocateError(false);
 		if (!trimmed) {
+			setOpen(false);
 			return;
 		}
+		setOpen(true);
 		const requestId = latestRequestRef.current + 1;
 		latestRequestRef.current = requestId;
 		const timer = window.setTimeout(async () => {
@@ -64,21 +62,43 @@ export const SpotSearch = ({ onSelect, ref }: SpotSearchProps) => {
 					setResults(found);
 				}
 			} catch {
-				// Mirrors the try/catch + inline error state pattern
-				// app/smoking/page.tsx's loadSpots uses for the same fetch.
 				if (latestRequestRef.current === requestId) {
 					setSearchError(true);
 				}
 			}
 		}, DEBOUNCE_MS);
 		return () => window.clearTimeout(timer);
-	}, [query]);
+	}, [trimmed]);
 
 	const handleSelect = (spot: Spot) => {
 		onSelect(spot);
 		setQuery("");
-		setResults(null);
+		setOpen(false);
 	};
+
+	const handleRelocate = async () => {
+		if (!trimmed || relocating) {
+			return;
+		}
+		setRelocating(true);
+		setRelocateError(false);
+		try {
+			const coords = await geocodeAddress(trimmed);
+			if (coords) {
+				onRelocate(coords);
+				setQuery("");
+				setOpen(false);
+			} else {
+				setRelocateError(true);
+			}
+		} catch {
+			setRelocateError(true);
+		} finally {
+			setRelocating(false);
+		}
+	};
+
+	const hasResults = results !== null && results.length > 0;
 
 	return (
 		<div ref={containerRef} className="relative flex-1">
@@ -93,62 +113,75 @@ export const SpotSearch = ({ onSelect, ref }: SpotSearchProps) => {
 					type="text"
 					value={query}
 					onChange={(event) => setQuery(event.target.value)}
+					onFocus={() => {
+						if (trimmed) {
+							setOpen(true);
+						}
+					}}
 					onBlur={(event) => {
-						// Closes the results dropdown once focus leaves the whole
-						// search widget (input or a result row) — `relatedTarget` is
-						// null for non-focus-related blurs (e.g. a plain mouse click
-						// outside), which `contains(null)` correctly treats as
-						// "outside" too. Lives on the input (not the wrapping div)
-						// since blur is about the element losing focus, and only an
-						// inherently-interactive element gets that event without an
-						// explicit ARIA role.
+						// Close once focus leaves the whole widget (input or a row).
+						// relatedTarget is null for non-focus blurs, which
+						// contains(null) correctly treats as "outside".
 						if (!containerRef.current?.contains(event.relatedTarget)) {
-							setResults(null);
+							setOpen(false);
 						}
 					}}
 					placeholder="이름, 주소로 검색"
 					aria-label="이름, 주소로 검색"
 					role="combobox"
 					aria-haspopup="listbox"
-					aria-expanded={hasResultOptions}
+					aria-expanded={open}
 					aria-controls={resultsId}
 					className="w-full bg-transparent text-[16px] text-label-primary outline-none placeholder:text-label-secondary"
 				/>
 			</div>
-			{searchError ? (
-				<div
-					id={resultsId}
-					data-testid="search-results"
-					role="status"
-					className="absolute inset-x-0 top-[calc(100%+6px)] z-20 rounded-card bg-white shadow-[0_4px_20px_rgba(0,0,0,.12)]"
-				>
-					<p className="px-4 py-3 text-[14px] text-label-secondary">
-						검색 중 문제가 발생했어요. 잠시 후 다시 시도해 주세요.
-					</p>
-				</div>
-			) : results && !hasResultOptions ? (
-				<div
-					id={resultsId}
-					data-testid="search-results"
-					role="status"
-					className="absolute inset-x-0 top-[calc(100%+6px)] z-20 rounded-card bg-white shadow-[0_4px_20px_rgba(0,0,0,.12)]"
-				>
-					<p className="px-4 py-3 text-[14px] text-label-secondary">
-						검색 결과가 없습니다.
-					</p>
-				</div>
-			) : results ? (
+			{open ? (
 				<div
 					id={resultsId}
 					data-testid="search-results"
 					role="listbox"
 					aria-label="검색 결과"
-					className="absolute inset-x-0 top-[calc(100%+6px)] z-20 max-h-[320px] overflow-y-auto rounded-card bg-white shadow-[0_4px_20px_rgba(0,0,0,.12)]"
+					className="absolute inset-x-0 top-[calc(100%+6px)] z-20 max-h-[360px] overflow-y-auto rounded-card bg-white shadow-[0_4px_20px_rgba(0,0,0,.12)]"
 				>
-					{
-						// TODO: arrow-key navigation between options (ArrowUp/Down to
-						// move, Enter to select) isn't wired up — out of scope for now,
-						// but a real listbox eventually needs it for keyboard-only use.
+					{/* Read the query as an address and move the search origin there. */}
+					<button
+						type="button"
+						role="option"
+						aria-selected="false"
+						data-testid="search-relocate"
+						onClick={handleRelocate}
+						disabled={relocating}
+						className="flex w-full items-center gap-2 border-b border-separator px-4 py-2.5 text-left active:opacity-70 disabled:opacity-50"
+					>
+						<MapPin
+							size={16}
+							strokeWidth={2}
+							className="shrink-0 text-tint-blue"
+						/>
+						<span className="truncate text-[15px] text-label-primary">
+							<span className="font-medium">{trimmed}</span> 주변 흡연구역 보기
+						</span>
+						{relocating ? (
+							<span className="ml-auto shrink-0 text-[13px] text-label-tertiary">
+								찾는 중…
+							</span>
+						) : null}
+					</button>
+					{relocateError ? (
+						<p className="border-b border-separator px-4 py-2.5 text-[13.5px] text-label-secondary">
+							해당 주소의 위치를 찾지 못했어요.
+						</p>
+					) : null}
+
+					{searchError ? (
+						<p className="px-4 py-3 text-[14px] text-label-secondary">
+							검색 중 문제가 발생했어요. 잠시 후 다시 시도해 주세요.
+						</p>
+					) : results === null ? null : !hasResults ? (
+						<p className="px-4 py-3 text-[14px] text-label-secondary">
+							이름에 맞는 흡연구역이 없어요.
+						</p>
+					) : (
 						results.map((spot) => (
 							<button
 								key={spot.id}
@@ -170,7 +203,7 @@ export const SpotSearch = ({ onSelect, ref }: SpotSearchProps) => {
 								</span>
 							</button>
 						))
-					}
+					)}
 				</div>
 			) : null}
 		</div>

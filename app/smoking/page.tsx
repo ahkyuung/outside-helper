@@ -33,15 +33,14 @@ const CAT_PARAM = "cat";
 const SEOUL_CITY_HALL = { lat: 37.5665, lng: 126.978 };
 
 /**
- * Nearby search widens through these radii until something turns up. Kit
- * SPEC §4 describes a flat 1000m search, but the bundled dataset's
- * mock-geocoded coordinates (lib/smoking/geocode.ts) are synthetic and don't
- * reliably land within 1km of any given origin — a strict 1km cap would show
- * the empty state for almost every location. Widening keeps the list useful
- * (still nearest-first); the literal "1km" empty-state copy only appears
- * once nothing turns up at any radius.
+ * Nearby search shows everything within 5km of the origin (product decision:
+ * "5km까지 보여줘"), widening past that only when 5km turns up nothing
+ * (sparse/rural areas) so the list/map are never needlessly empty — still
+ * nearest-first, capped at NEARBY_MAX. The mock dataset's synthetic
+ * coordinates (lib/smoking/geocode.ts, used in dev/E2E) rely on the wider
+ * tiers to surface anything at all.
  */
-const RADIUS_LADDER_M = [1000, 3000, 10000, 30000, 100000];
+const RADIUS_LADDER_M = [5000, 10000, 30000, 100000];
 
 /** Hard cap on rendered rows. A far-off origin widening all the way to the
  * 100km tier could otherwise dump a large fraction of the whole dataset
@@ -90,6 +89,14 @@ const SmokingScreen = () => {
 	const [origin, setOrigin] = useState<{ lat: number; lng: number } | null>(
 		null,
 	);
+	// Real geolocated position — drives the "내 위치" marker. Distinct from
+	// `origin`: origin falls back to 서울시청 (and can be moved by an address
+	// search) so the list still works, but the my-location dot must only show
+	// where the device actually is, so it stays null when location is denied.
+	const [myLocation, setMyLocation] = useState<{
+		lat: number;
+		lng: number;
+	} | null>(null);
 	const [spots, setSpots] = useState<SpotWithDistance[] | null>(null);
 	const [hasNearbyCoverage, setHasNearbyCoverage] = useState<boolean | null>(
 		null,
@@ -125,11 +132,14 @@ const SmokingScreen = () => {
 			return;
 		}
 		navigator.geolocation.getCurrentPosition(
-			(position) =>
-				setOrigin({
+			(position) => {
+				const coords = {
 					lat: position.coords.latitude,
 					lng: position.coords.longitude,
-				}),
+				};
+				setOrigin(coords);
+				setMyLocation(coords); // real position — pin it on the map
+			},
 			() => setOrigin(SEOUL_CITY_HALL), // denied/unavailable — never an error
 		);
 	}, []);
@@ -244,7 +254,11 @@ const SmokingScreen = () => {
 				) : null}
 
 				<div className="flex items-center gap-2 px-5 pt-3">
-					<SpotSearch ref={searchInputRef} onSelect={handleSelectSpot} />
+					<SpotSearch
+						ref={searchInputRef}
+						onSelect={handleSelectSpot}
+						onRelocate={(coords) => setOrigin(coords)}
+					/>
 					<button
 						type="button"
 						onClick={() => setFilterOpen((open) => !open)}
@@ -265,6 +279,7 @@ const SmokingScreen = () => {
 				<div className="px-5 pt-3">
 					<SmokingMap
 						center={origin ?? SEOUL_CITY_HALL}
+						myLocation={myLocation}
 						spots={spots ?? []}
 						onSelectSpot={handleSelectSpot}
 					/>

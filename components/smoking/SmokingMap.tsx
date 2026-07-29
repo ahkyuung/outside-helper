@@ -7,6 +7,8 @@ import { MapPlaceholder } from "./MapPlaceholder";
 
 interface SmokingMapProps {
 	center: { lat: number; lng: number };
+	/** Real device position, pinned with a blue "내 위치" dot; null when unknown. */
+	myLocation: { lat: number; lng: number } | null;
 	spots: SpotWithDistance[];
 	onSelectSpot: (spot: Spot) => void;
 }
@@ -29,11 +31,17 @@ export const SmokingMap = (props: SmokingMapProps) => {
 
 const MAP_LEVEL = 5; // Kakao zoom: lower = closer; 5 ≈ neighborhood scale.
 
-const KakaoMap = ({ center, spots, onSelectSpot }: SmokingMapProps) => {
+const KakaoMap = ({
+	center,
+	myLocation,
+	spots,
+	onSelectSpot,
+}: SmokingMapProps) => {
 	const containerRef = useRef<HTMLDivElement>(null);
 	const mapRef = useRef<KakaoMaps | null>(null);
 	const mapsRef = useRef<KakaoMaps | null>(null);
 	const overlaysRef = useRef<KakaoMaps[]>([]);
+	const myOverlayRef = useRef<KakaoMaps | null>(null);
 	// Keep the latest onSelectSpot without making it a marker-effect dependency —
 	// the page recreates the handler each render, and rebuilding every marker on
 	// each render would drop any open tooltip and thrash the map.
@@ -75,6 +83,31 @@ const KakaoMap = ({ center, spots, onSelectSpot }: SmokingMapProps) => {
 			mapRef.current.setCenter(new maps.LatLng(center.lat, center.lng));
 		}
 	}, [ready, center.lat, center.lng]);
+
+	// "내 위치" blue dot — kept in its own overlay so it's independent of the
+	// spot markers (which get cleared/redrawn whenever the spot list changes).
+	useEffect(() => {
+		const maps = mapsRef.current;
+		const map = mapRef.current;
+		myOverlayRef.current?.setMap(null);
+		myOverlayRef.current = null;
+		if (!ready || !maps || !map || !myLocation) {
+			return;
+		}
+		const dot = document.createElement("div");
+		dot.setAttribute("aria-label", "내 위치");
+		dot.style.cssText =
+			"width:16px;height:16px;border-radius:9999px;background:#007aff;border:2.5px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.12),0 1px 4px rgba(0,0,0,.35);";
+		const overlay = new maps.CustomOverlay({
+			position: new maps.LatLng(myLocation.lat, myLocation.lng),
+			content: dot,
+			xAnchor: 0.5,
+			yAnchor: 0.5,
+			zIndex: 5,
+		});
+		overlay.setMap(map);
+		myOverlayRef.current = overlay;
+	}, [ready, myLocation]);
 
 	// (Re)draw markers + tooltips whenever the spot set changes.
 	useEffect(() => {
@@ -133,7 +166,7 @@ const KakaoMap = ({ center, spots, onSelectSpot }: SmokingMapProps) => {
 	return (
 		<div
 			ref={containerRef}
-			className="h-60 w-full overflow-hidden rounded-card bg-fill-tertiary"
+			className="aspect-[5/6] w-full overflow-hidden rounded-card bg-fill-tertiary"
 		/>
 	);
 };
