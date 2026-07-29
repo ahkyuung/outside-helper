@@ -13,6 +13,7 @@
 // promise so repeated calls don't re-fetch.
 
 import { createMockStore } from "./store.mock";
+import { createSupabaseStore } from "./store.supabase";
 import type {
 	Bounds,
 	Category,
@@ -50,14 +51,16 @@ const loadRawSpots = async (): Promise<Spot[]> => {
 };
 
 /**
- * Loads the bundled dataset and returns a mock-backed SpotStore, caching the
- * fetch at module scope. Mock-only for now (Supabase is a //TODO stub in
- * store.supabase.ts) — swap the body for `createSupabaseStore()` once the
- * RPCs are live; callers never notice the difference.
+ * Returns the active SpotStore, cached at module scope. When Supabase is
+ * configured (`NEXT_PUBLIC_SUPABASE_URL` present) it talks to the live RPCs;
+ * otherwise it falls back to the bundled mock dataset. Callers never notice
+ * which backing store answered.
  */
 export const getStore = (): Promise<SpotStore> => {
 	if (!cachedStore) {
-		cachedStore = (async () => createMockStore(await loadRawSpots()))();
+		cachedStore = process.env.NEXT_PUBLIC_SUPABASE_URL
+			? Promise.resolve(createSupabaseStore())
+			: (async () => createMockStore(await loadRawSpots()))();
 	}
 	return cachedStore;
 };
