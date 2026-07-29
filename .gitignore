@@ -46,4 +46,3 @@ next-env.d.ts
 /playwright-report/
 /blob-report/
 /playwright/.cache/
-_load_smoking.mjs
