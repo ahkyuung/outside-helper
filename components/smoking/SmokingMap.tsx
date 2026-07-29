@@ -40,6 +40,11 @@ const KakaoMap = ({ center, spots, onSelectSpot }: SmokingMapProps) => {
 	const onSelectRef = useRef(onSelectSpot);
 	onSelectRef.current = onSelectSpot;
 	const [failed, setFailed] = useState(false);
+	// Flips true once the map instance exists. The marker/recenter effects gate
+	// on it AND list it as a dependency, so they re-run when the SDK finishes
+	// loading — otherwise spots that arrived before the (async) map was ready
+	// would never get drawn.
+	const [ready, setReady] = useState(false);
 
 	// Initialise the map once.
 	// biome-ignore lint/correctness/useExhaustiveDependencies: init once; the recenter effect below handles center changes, so init must not re-run on them.
@@ -55,6 +60,7 @@ const KakaoMap = ({ center, spots, onSelectSpot }: SmokingMapProps) => {
 					center: new maps.LatLng(center.lat, center.lng),
 					level: MAP_LEVEL,
 				});
+				setReady(true);
 			})
 			.catch(() => setFailed(true));
 		return () => {
@@ -65,16 +71,16 @@ const KakaoMap = ({ center, spots, onSelectSpot }: SmokingMapProps) => {
 	// Recenter when the origin resolves/changes (geolocation arrives after mount).
 	useEffect(() => {
 		const maps = mapsRef.current;
-		if (maps && mapRef.current) {
+		if (ready && maps && mapRef.current) {
 			mapRef.current.setCenter(new maps.LatLng(center.lat, center.lng));
 		}
-	}, [center.lat, center.lng]);
+	}, [ready, center.lat, center.lng]);
 
 	// (Re)draw markers + tooltips whenever the spot set changes.
 	useEffect(() => {
 		const maps = mapsRef.current;
 		const map = mapRef.current;
-		if (!maps || !map) {
+		if (!ready || !maps || !map) {
 			return;
 		}
 		for (const overlay of overlaysRef.current) {
@@ -119,7 +125,7 @@ const KakaoMap = ({ center, spots, onSelectSpot }: SmokingMapProps) => {
 			}
 			overlaysRef.current = [];
 		};
-	}, [spots]);
+	}, [ready, spots]);
 
 	if (failed) {
 		return <MapPlaceholder />;
