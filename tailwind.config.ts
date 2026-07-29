@@ -69,6 +69,8 @@ export default {
 				"green-text": "#248A3D",
 				"green-wash": "rgba(52,199,89,.14)",
 				orange: "#FF9500",
+				"orange-text": "#B25000",
+				"orange-wash": "rgba(255,149,0,.16)",
 				red: "#FF3B30",
 				gray: DISABLED_ICON_COLOR,
 				teal: "#30B0C7",
