@@ -29,7 +29,7 @@ export const SmokingMap = (props: SmokingMapProps) => {
 	return <KakaoMap {...props} />;
 };
 
-const MAP_LEVEL = 5; // Kakao zoom: lower = closer; 5 ≈ neighborhood scale.
+const MAP_LEVEL = 6; // Kakao zoom: lower = closer; 6 shows roughly the ~2km area.
 
 const KakaoMap = ({
 	center,
@@ -64,10 +64,15 @@ const KakaoMap = ({
 					return;
 				}
 				mapsRef.current = maps;
-				mapRef.current = new maps.Map(containerRef.current, {
+				const map = new maps.Map(containerRef.current, {
 					center: new maps.LatLng(center.lat, center.lng),
 					level: MAP_LEVEL,
 				});
+				// Pin the view to the ~2km origin: no free panning, zoom in/out only.
+				// Recentering still happens programmatically (recenter effect below)
+				// when the origin changes — geolocation resolving or an address search.
+				map.setDraggable(false);
+				mapRef.current = map;
 				setReady(true);
 			})
 			.catch(() => setFailed(true));

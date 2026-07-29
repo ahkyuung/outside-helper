@@ -252,8 +252,9 @@ const SmokingScreen = () => {
 					onSelectSpot={handleSelectSpot}
 				/>
 
-				{/* Floating controls over the map: back · search · filter. */}
-				<div className="absolute inset-x-0 top-0 flex flex-col gap-2 px-4 pb-2 pt-3">
+				{/* Floating controls over the map: back · search · filter. z-10 keeps
+				    them above the interactive map's own stacking context. */}
+				<div className="absolute inset-x-0 top-0 z-10 flex flex-col gap-2 px-4 pb-2 pt-3">
 					<div className="flex items-center gap-2">
 						<Link
 							href="/"
@@ -294,7 +295,7 @@ const SmokingScreen = () => {
 					type="button"
 					data-testid="open-list"
 					onClick={() => setListOpen(true)}
-					className="absolute bottom-7 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-full bg-[#1c1c1e] px-5 py-3 text-[15px] font-semibold text-white shadow-[0_2px_12px_rgba(0,0,0,.28)] active:opacity-80"
+					className="absolute bottom-7 left-1/2 z-10 flex -translate-x-1/2 items-center gap-2 rounded-full bg-[#1c1c1e] px-5 py-3 text-[15px] font-semibold text-white shadow-[0_2px_12px_rgba(0,0,0,.28)] active:opacity-80"
 				>
 					<Menu size={18} strokeWidth={2.2} />
 					목록
