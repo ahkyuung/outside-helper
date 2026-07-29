@@ -68,10 +68,12 @@ const KakaoMap = ({
 					center: new maps.LatLng(center.lat, center.lng),
 					level: MAP_LEVEL,
 				});
-				// Pin the view to the ~2km origin: no free panning, zoom in/out only.
+				// Pin the view to the ~2km origin: no free panning, and cap zoom-OUT
+				// at the 2km level (setMaxLevel) while leaving zoom-IN unlimited.
 				// Recentering still happens programmatically (recenter effect below)
 				// when the origin changes — geolocation resolving or an address search.
 				map.setDraggable(false);
+				map.setMaxLevel(MAP_LEVEL);
 				mapRef.current = map;
 				setReady(true);
 			})
@@ -99,18 +101,38 @@ const KakaoMap = ({
 		if (!ready || !maps || !map || !myLocation) {
 			return;
 		}
+		// Prominent "you are here": a solid blue dot with a white ring plus an
+		// expanding, fading halo (Web Animations API — no external CSS) so it
+		// stands out clearly against the map and the spot markers.
+		const wrap = document.createElement("div");
+		wrap.setAttribute("aria-label", "내 위치");
+		wrap.style.cssText = "position:relative;width:40px;height:40px;";
+		const halo = document.createElement("div");
+		halo.style.cssText =
+			"position:absolute;top:50%;left:50%;width:40px;height:40px;margin:-20px 0 0 -20px;border-radius:9999px;background:rgba(0,122,255,.30);";
 		const dot = document.createElement("div");
-		dot.setAttribute("aria-label", "내 위치");
 		dot.style.cssText =
-			"width:16px;height:16px;border-radius:9999px;background:#007aff;border:2.5px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.12),0 1px 4px rgba(0,0,0,.35);";
+			"position:absolute;top:50%;left:50%;width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:9999px;background:#007aff;border:3px solid #fff;box-shadow:0 0 0 1.5px rgba(0,0,0,.18),0 2px 8px rgba(0,0,0,.45);";
+		wrap.append(halo, dot);
 		const overlay = new maps.CustomOverlay({
 			position: new maps.LatLng(myLocation.lat, myLocation.lng),
-			content: dot,
+			content: wrap,
 			xAnchor: 0.5,
 			yAnchor: 0.5,
-			zIndex: 5,
+			zIndex: 6,
 		});
 		overlay.setMap(map);
+		halo.animate(
+			[
+				{ transform: "scale(0.5)", opacity: 0.7 },
+				{ transform: "scale(1.6)", opacity: 0 },
+			],
+			{
+				duration: 1800,
+				iterations: Number.POSITIVE_INFINITY,
+				easing: "ease-out",
+			},
+		);
 		myOverlayRef.current = overlay;
 	}, [ready, myLocation]);
 
