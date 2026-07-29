@@ -7,12 +7,14 @@ import {
 	Search,
 } from "lucide-react";
 import { GroupList, GroupRow } from "@/components/shell/GroupList";
-import { MEET_COLOR, SMOKING_COLOR, TIMER_COLOR } from "@/lib/design-tokens";
+import { SMOKING_COLOR, TIMER_COLOR } from "@/lib/design-tokens";
 
 /**
  * Home — design-guidelines.md §5.3, meet-scheduler-guidelines.md §2,
- * timer-guidelines.md §2, smoking-guidelines.md §2. All three features
- * (약속시간 잡기 · 나갈 준비 타이머 · 흡연구역) are live, listed under 모든 기능.
+ * timer-guidelines.md §2, smoking-guidelines.md §2. 나갈 준비 타이머 · 흡연구역
+ * are live; 약속시간 잡기 is code-complete but held as "준비 중" (disabled) until
+ * its Supabase Auth magic-link setup is done — flip the row back to
+ * `href="/meet/new"` with `iconColor={MEET_COLOR}` to re-enable.
  * Static/server-rendered: the location line and search field are display-only
  * placeholders (no geolocation or search wired here), so this stays a plain
  * Server Component with no data fetching.
@@ -49,12 +51,8 @@ const Home = () => (
 				모든 기능
 			</h2>
 			<GroupList>
-				<GroupRow
-					icon={Clock}
-					iconColor={MEET_COLOR}
-					title="약속시간 잡기"
-					href="/meet/new"
-				/>
+				{/* 준비 중 — Supabase Auth(매직링크) 설정 후 href/iconColor 복원하여 활성화 */}
+				<GroupRow icon={Clock} title="약속시간 잡기" disabled />
 				<GroupRow
 					icon={AlarmClock}
 					iconColor={TIMER_COLOR}

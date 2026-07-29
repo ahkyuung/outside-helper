@@ -7,4 +7,4 @@
  * establishing a session.
  */
 export const sameOriginPath = (next: string | null | undefined): string =>
-	next && next.startsWith("/") && !next.startsWith("//") ? next : "/";
+	next?.startsWith("/") && !next.startsWith("//") ? next : "/";
