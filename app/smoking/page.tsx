@@ -1,6 +1,7 @@
 "use client";
 
-import { SlidersHorizontal } from "lucide-react";
+import { ChevronLeft, Menu, SlidersHorizontal } from "lucide-react";
+import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
 	Suspense,
@@ -10,12 +11,11 @@ import {
 	useRef,
 	useState,
 } from "react";
-import { BlurNav } from "@/components/shell/BlurNav";
 import { CoverageBanner } from "@/components/smoking/CoverageBanner";
 import { FilterPanel } from "@/components/smoking/FilterPanel";
 import { SmokingMap } from "@/components/smoking/SmokingMap";
 import { SpotDetailSheet } from "@/components/smoking/SpotDetailSheet";
-import { SpotRow } from "@/components/smoking/SpotRow";
+import { SpotListSheet } from "@/components/smoking/SpotListSheet";
 import { SpotSearch } from "@/components/smoking/SpotSearch";
 import { getStore, type SpotStore } from "@/lib/smoking/store";
 import {
@@ -104,6 +104,7 @@ const SmokingScreen = () => {
 	const [regionCount, setRegionCount] = useState<number | null>(null);
 	const [loadError, setLoadError] = useState(false);
 	const [filterOpen, setFilterOpen] = useState(false);
+	const [listOpen, setListOpen] = useState(false);
 	const [selectedSpot, setSelectedSpot] = useState<Spot | null>(null);
 	// Guards against an older, slow load "winning" over a newer one (e.g. the
 	// filter changes again, or retry is pressed, before the previous load
@@ -238,90 +239,80 @@ const SmokingScreen = () => {
 	};
 
 	return (
-		<main className="min-h-screen pb-10">
-			{/* Everything the sheet sits *over* lives in this wrapper, not
-			    `<main>` itself — `SpotDetailSheet` renders as `<main>`'s last
-			    child, so making `<main>` inert would disable the sheet too.
-			    Marking just this wrapper `inert` while the sheet is open removes
-			    it from the tab order and the accessibility tree, so Tab/Shift+Tab
-			    can't leave the sheet and assistive tech doesn't see stale
-			    background content underneath it. */}
-			<div inert={selectedSpot !== null}>
-				<BlurNav title="흡연구역" back={{ href: "/", label: "홈" }} />
+		<main className="relative h-[100dvh] w-full overflow-hidden">
+			{/* The map + floating controls are the background. This wrapper is
+			    marked inert while the detail sheet is open (rendered as a sibling
+			    below) so Tab/Shift+Tab and assistive tech can't reach the stale
+			    background underneath it. */}
+			<div inert={selectedSpot !== null} className="absolute inset-0">
+				<SmokingMap
+					center={origin ?? SEOUL_CITY_HALL}
+					myLocation={myLocation}
+					spots={spots ?? []}
+					onSelectSpot={handleSelectSpot}
+				/>
 
-				{!loadError && hasNearbyCoverage === false && regionCount !== null ? (
-					<CoverageBanner regionCount={regionCount} />
-				) : null}
+				{/* Floating controls over the map: back · search · filter. */}
+				<div className="absolute inset-x-0 top-0 flex flex-col gap-2 px-4 pb-2 pt-3">
+					<div className="flex items-center gap-2">
+						<Link
+							href="/"
+							aria-label="홈"
+							className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-full bg-white text-label-primary shadow-[0_1px_6px_rgba(0,0,0,.16)] active:opacity-70"
+						>
+							<ChevronLeft size={20} strokeWidth={2} />
+						</Link>
+						<SpotSearch
+							ref={searchInputRef}
+							onSelect={handleSelectSpot}
+							onRelocate={(coords) => setOrigin(coords)}
+						/>
+						<button
+							type="button"
+							onClick={() => setFilterOpen((open) => !open)}
+							className="flex h-[38px] shrink-0 items-center gap-1 rounded-[10px] bg-white px-3 text-[15px] font-medium text-label-primary shadow-[0_1px_6px_rgba(0,0,0,.16)] active:opacity-70"
+						>
+							<SlidersHorizontal size={16} strokeWidth={2} />
+							필터
+						</button>
+					</div>
 
-				<div className="flex items-center gap-2 px-5 pt-3">
-					<SpotSearch
-						ref={searchInputRef}
+					{filterOpen ? (
+						<FilterPanel
+							categories={toggledCategories}
+							onChange={handleCategoriesChange}
+						/>
+					) : null}
+
+					{!loadError && hasNearbyCoverage === false && regionCount !== null ? (
+						<CoverageBanner regionCount={regionCount} />
+					) : null}
+				</div>
+
+				{/* Hamburger "목록" button — opens the list sheet over the map. */}
+				<button
+					type="button"
+					data-testid="open-list"
+					onClick={() => setListOpen(true)}
+					className="absolute bottom-7 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-full bg-[#1c1c1e] px-5 py-3 text-[15px] font-semibold text-white shadow-[0_2px_12px_rgba(0,0,0,.28)] active:opacity-80"
+				>
+					<Menu size={18} strokeWidth={2.2} />
+					목록
+					{spots && spots.length > 0 ? (
+						<span className="text-white/75">{spots.length}</span>
+					) : null}
+				</button>
+
+				{listOpen ? (
+					<SpotListSheet
+						spots={spots}
+						loadError={loadError}
+						escapeActive={selectedSpot === null}
+						onRetry={loadSpots}
 						onSelect={handleSelectSpot}
-						onRelocate={(coords) => setOrigin(coords)}
-					/>
-					<button
-						type="button"
-						onClick={() => setFilterOpen((open) => !open)}
-						className="flex h-[38px] shrink-0 items-center gap-1 rounded-[10px] bg-fill-tertiary px-3 text-[15px] font-medium text-label-primary active:opacity-70"
-					>
-						<SlidersHorizontal size={16} strokeWidth={2} />
-						필터
-					</button>
-				</div>
-
-				{filterOpen ? (
-					<FilterPanel
-						categories={toggledCategories}
-						onChange={handleCategoriesChange}
+						onClose={() => setListOpen(false)}
 					/>
 				) : null}
-
-				<div className="px-5 pt-3">
-					<SmokingMap
-						center={origin ?? SEOUL_CITY_HALL}
-						myLocation={myLocation}
-						spots={spots ?? []}
-						onSelectSpot={handleSelectSpot}
-					/>
-				</div>
-
-				<div className="mt-1 px-5">
-					{loadError ? (
-						<div className="mt-8 text-center">
-							<p className="text-[15.5px] text-label-secondary">
-								데이터를 불러오지 못했어요.
-							</p>
-							<p className="mt-1 text-[13px] text-label-tertiary">
-								잠시 후 다시 시도해 주세요.
-							</p>
-							<button
-								type="button"
-								onClick={loadSpots}
-								className="mt-3 rounded-btn bg-blue-wash px-4 py-2 text-[15px] font-medium text-tint-blue active:opacity-70"
-							>
-								다시 시도
-							</button>
-						</div>
-					) : spots === null ? null : spots.length === 0 ? (
-						// hasNearbyCoverage is guaranteed true here whenever the area
-						// genuinely has no data — that case renders CoverageBanner
-						// above instead (never both at once, see its condition).
-						hasNearbyCoverage ? (
-							<div className="mt-8 text-center">
-								<p className="text-[15.5px] text-label-secondary">
-									주변에 등록된 흡연구역이 없어요.
-								</p>
-								<p className="mt-1 text-[13px] text-label-tertiary">
-									이 지역은 아직 데이터가 없을 수 있습니다.
-								</p>
-							</div>
-						) : null
-					) : (
-						spots.map((spot) => (
-							<SpotRow key={spot.id} spot={spot} onSelect={handleSelectSpot} />
-						))
-					)}
-				</div>
 			</div>
 
 			<SpotDetailSheet

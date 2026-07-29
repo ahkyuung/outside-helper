@@ -11,6 +11,8 @@ test("home → smoking list, distance-sorted, indoor off by default", async ({
 	await page.goto("/");
 	await page.getByRole("link", { name: /흡연구역/ }).click();
 	await expect(page).toHaveURL(/\/smoking/);
+	// The list lives behind the "목록" button over the map.
+	await page.getByTestId("open-list").click();
 	const rows = page.getByTestId("spot-row");
 	await expect(rows.first()).toBeVisible();
 	await expect(rows.first()).toContainText("m"); // distance label

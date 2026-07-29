@@ -64,16 +64,10 @@ const KakaoMap = ({
 					return;
 				}
 				mapsRef.current = maps;
-				const map = new maps.Map(containerRef.current, {
+				mapRef.current = new maps.Map(containerRef.current, {
 					center: new maps.LatLng(center.lat, center.lng),
 					level: MAP_LEVEL,
 				});
-				// Static overview: disable drag + zoom so a one-finger scroll over
-				// the tall map moves the PAGE (to the list below) instead of panning
-				// the map. Markers and their tooltips stay tappable.
-				map.setDraggable(false);
-				map.setZoomable(false);
-				mapRef.current = map;
 				setReady(true);
 			})
 			.catch(() => setFailed(true));
@@ -169,10 +163,5 @@ const KakaoMap = ({
 	if (failed) {
 		return <MapPlaceholder />;
 	}
-	return (
-		<div
-			ref={containerRef}
-			className="aspect-[5/6] w-full overflow-hidden rounded-card bg-fill-tertiary"
-		/>
-	);
+	return <div ref={containerRef} className="h-full w-full bg-fill-tertiary" />;
 };

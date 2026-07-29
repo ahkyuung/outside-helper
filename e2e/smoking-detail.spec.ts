@@ -5,10 +5,14 @@ test.use({
 	permissions: ["geolocation"],
 });
 
+// The list now lives behind the "목록" button over the map; open it to reach
+// the spot rows.
+
 test("tapping a spot row opens its detail sheet with name, category, address, and 길찾기", async ({
 	page,
 }) => {
 	await page.goto("/smoking");
+	await page.getByTestId("open-list").click();
 
 	const firstRow = page.getByTestId("spot-row").first();
 	const rowName = await firstRow.getByTestId("spot-row-name").textContent();
@@ -22,13 +26,15 @@ test("tapping a spot row opens its detail sheet with name, category, address, an
 		sheet.getByText(/실외 지정 흡연구역|실외 흡연부스|실내 흡연실|흡연구역/),
 	).not.toHaveCount(0);
 
+	// 길찾기 → Kakao Map cross-platform link.
 	const directionsLink = sheet.getByRole("link", { name: "길찾기" });
 	const href = await directionsLink.getAttribute("href");
-	expect(href).toMatch(/^nmap:\/\/route\/walk/);
+	expect(href).toMatch(/^https:\/\/map\.kakao\.com\/link\/to\//);
 });
 
 test("tapping the address copies it and shows 복사됨", async ({ page }) => {
 	await page.goto("/smoking");
+	await page.getByTestId("open-list").click();
 	await page.getByTestId("spot-row").first().click();
 
 	const sheet = page.getByTestId("spot-detail-sheet");
@@ -43,10 +49,10 @@ test("a spot with a source_reference_date 2+ years old shows the 기준일 warni
 	page,
 }) => {
 	await page.goto("/smoking");
+	await page.getByTestId("open-list").click();
 
-	// 군위군청 (public/data/smoking_areas.json, reference_date 2022-07-12) is
-	// within the default nearby search from 서울시청 and its date is well
-	// past the 2-year cutoff — a stable fixture for this assertion.
+	// 군위군청 (public/data/smoking_areas.json, reference_date 2022-07-12) surfaces
+	// in the widened nearby list from 서울시청 and its date is past the 2-year cutoff.
 	await page
 		.getByTestId("spot-row")
 		.filter({ hasText: "군위군청" })
@@ -61,6 +67,7 @@ test("a spot with a source_reference_date 2+ years old shows the 기준일 warni
 
 test("pressing Escape closes the sheet", async ({ page }) => {
 	await page.goto("/smoking");
+	await page.getByTestId("open-list").click();
 	await page.getByTestId("spot-row").first().click();
 
 	const sheet = page.getByTestId("spot-detail-sheet");
@@ -74,10 +81,10 @@ test("closing the sheet returns focus to the row that opened it", async ({
 	page,
 }) => {
 	await page.goto("/smoking");
+	await page.getByTestId("open-list").click();
 
-	// Clicking focuses the row itself (a <button>) before its onClick opens
-	// the sheet — app/smoking/page.tsx stashes that as the focus-restore
-	// target before the row's subtree goes `inert`.
+	// Clicking focuses the row (a <button>) before its onClick opens the sheet;
+	// the list stays open under the detail sheet, so focus can return to the row.
 	const firstRow = page.getByTestId("spot-row").first();
 	await firstRow.click();
 

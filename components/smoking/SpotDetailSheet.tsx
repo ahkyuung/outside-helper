@@ -1,7 +1,6 @@
 "use client";
 
 import { Navigation, X } from "lucide-react";
-import type { MouseEvent } from "react";
 import { useEffect, useRef, useState } from "react";
 import {
 	CATEGORY_LABEL,
@@ -17,10 +16,6 @@ interface SpotDetailSheetProps {
 
 const COPY_FEEDBACK_MS = 1600;
 const STALE_YEARS = 2;
-/** Grace period before falling back to the web map — kit SPEC §3-2 "앱이
- * 없으면 웹 지도로 폴백". Long enough that a real app-switch (nmap:// handed
- * off to 네이버 지도) has visibly backgrounded the tab by then. */
-const APP_HANDOFF_GRACE_MS = 1200;
 
 /** `Date` → local `"YYYY-MM-DD"`, so it can be compared lexicographically
  * against a bare date-only ISO string without ever parsing that string
@@ -59,20 +54,13 @@ type GeocodedSpot = Spot & { lat: number; lng: number };
 const hasCoords = (spot: Spot): spot is GeocodedSpot =>
 	spot.lat !== null && spot.lng !== null;
 
-/** kit SPEC §3-2 "길찾기 버튼" — built by hand (not URLSearchParams) so the
- * query string matches the spec's exact shape, including `encodeURIComponent`
- * for `dname` rather than form-encoding. */
-const buildNaverAppUrl = (spot: GeocodedSpot): string =>
-	`nmap://route/walk?dlat=${spot.lat}&dlng=${spot.lng}&dname=${encodeURIComponent(spot.name)}&appname=outside-helper`;
-
-/**
- * Web fallback for when 네이버 지도 isn't installed. Google's documented
- * Maps URL scheme needs no app or API key and resolves everywhere, unlike
- * 네이버 지도's web directions URL, which isn't a stable public format —
- * good enough for a fallback that only fires when the native app is absent.
- */
-const buildWebFallbackUrl = (spot: GeocodedSpot): string =>
-	`https://www.google.com/maps/dir/?api=1&destination=${spot.lat},${spot.lng}&travelmode=walking`;
+/** 길찾기 — Kakao Map's documented cross-platform link. On desktop it opens
+ * the web map at the destination (with a 길찾기 button); on mobile Kakao
+ * redirects into the 카카오맵 app if installed. One URL that resolves
+ * everywhere, unlike the old `nmap://` scheme that silently no-op'd whenever
+ * the 네이버 지도 app wasn't installed (or on desktop). */
+const buildKakaoDirectionsUrl = (spot: GeocodedSpot): string =>
+	`https://map.kakao.com/link/to/${encodeURIComponent(spot.name)},${spot.lat},${spot.lng}`;
 
 /**
  * Bottom sheet showing one spot's full detail — smoking-guidelines.md §3.5 /
@@ -102,8 +90,8 @@ export const SpotDetailSheet = ({ spot, onClose }: SpotDetailSheetProps) => {
 	});
 
 	// Focuses the sheet on open, closes on Escape, and flags the instance as
-	// unmounted so pending timers below (the directions-fallback redirect, the
-	// copy-feedback reset) never fire after the sheet itself is gone.
+	// unmounted so the pending copy-feedback timer never fires after the sheet
+	// itself is gone.
 	// This instance only ever renders with a spot once — see the keying note
 	// above — so gating on `spot` makes this effectively a mount/unmount
 	// effect, run once, not on every render.
@@ -168,26 +156,6 @@ export const SpotDetailSheet = ({ spot, onClose }: SpotDetailSheetProps) => {
 			}
 		}, COPY_FEEDBACK_MS);
 	};
-
-	/** Only ever called with a coordinate-bearing spot — the anchor that uses
-	 * this is gated on `hasCoords(spot)` below, which narrows `spot` to
-	 * `GeocodedSpot` in that branch. */
-	const handleDirectionsClick =
-		(geocodedSpot: GeocodedSpot) => (_event: MouseEvent<HTMLAnchorElement>) => {
-			// The nmap:// href fires immediately. If 네이버 지도 isn't installed,
-			// the browser silently no-ops and the tab stays foregrounded — after
-			// a grace period, redirect to the web fallback. If the app *did*
-			// open, the tab is backgrounded (`document.hidden`) and this is a
-			// no-op.
-			window.setTimeout(() => {
-				if (!isMountedRef.current) {
-					return; // sheet was closed/replaced before the grace period elapsed
-				}
-				if (!document.hidden) {
-					window.location.href = buildWebFallbackUrl(geocodedSpot);
-				}
-			}, APP_HANDOFF_GRACE_MS);
-		};
 
 	return (
 		<>
@@ -288,8 +256,9 @@ export const SpotDetailSheet = ({ spot, onClose }: SpotDetailSheetProps) => {
 
 				{hasCoords(spot) ? (
 					<a
-						href={buildNaverAppUrl(spot)}
-						onClick={handleDirectionsClick(spot)}
+						href={buildKakaoDirectionsUrl(spot)}
+						target="_blank"
+						rel="noopener noreferrer"
 						className="mt-5 flex h-[50px] w-full items-center justify-center gap-2 rounded-btn bg-tint-blue text-[17px] font-semibold text-white active:opacity-80"
 					>
 						<Navigation size={18} strokeWidth={1.8} />

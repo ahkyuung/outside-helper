@@ -10,7 +10,7 @@ import { MapPin } from "lucide-react";
  * //TODO: Kakao Maps SDK — replace with a real map + markers once wired.
  */
 export const MapPlaceholder = () => (
-	<div className="flex h-40 flex-col items-center justify-center gap-2 rounded-card bg-fill-tertiary">
+	<div className="flex h-full min-h-[200px] w-full flex-col items-center justify-center gap-2 bg-fill-tertiary">
 		<MapPin size={28} strokeWidth={1.8} className="text-label-tertiary" />
 		<p className="text-[13.5px] text-label-secondary">지도는 준비 중입니다</p>
 	</div>
